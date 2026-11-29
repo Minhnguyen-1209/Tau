@@ -1,6 +1,8 @@
 ST.pet=function(){petGame()};
+// Backward-compatible entry for the original 'Bạn nhỏ của bạn' menu item.
+ST.img=ST.pet;
 function petGame(){
-stFrame('Mầm, bạn nhỏ của bạn','<canvas id="c" width="400" height="520" style="touch-action:none"></canvas><div class="tray" id="tr"></div><div class="msg" style="font-size:13px;font-weight:normal;color:#6B7280">Vuốt lên đầu để xoa · chạm bụng để cù · kéo đồ ăn vào miệng (hoặc chạm một lần)</div>');
+stFrame('Bạn nhỏ của bạn','<canvas id="c" width="400" height="520" style="touch-action:none"></canvas><div class="tray" id="tr"></div><div class="msg" style="font-size:13px;font-weight:normal;color:#6B7280">Vuốt lên đầu để xoa · chạm bụng để cù · kéo đồ ăn vào miệng (hoặc chạm một lần)</div>');
 var c=document.getElementById('c'),x=c.getContext('2d');
 var FOODS=[['🍙','Cơm nắm',22,4,'Ngon quá!'],['🍎','Táo',14,4,'Giòn quá~'],['🍓','Dâu',10,7,'Ngọt ghê!'],['🍪','Bánh quy',16,8,'Mmm, thích nhất!'],['🥛','Sữa',12,4,'Ực ực… ấm bụng']];
 var D;try{D=JSON.parse(localStorage.getItem('tau_pet')||'null')}catch(e){}if(!D)D={s:60,j:60,t:Date.now()};
@@ -92,7 +94,7 @@ x.fillStyle=SK;x.strokeStyle=SL;x.lineWidth=4;ell(0,-198,108,94);x.fill();x.stro
  if(E=='happy'||(E=='eat'&&Math.abs(Math.sin((now-eating.start)/110))<.3)){x.strokeStyle='#5A3A22';x.lineWidth=5;x.beginPath();x.arc(X,Y+8,15,Math.PI*1.1,Math.PI*1.9);x.stroke()}
  else if(E=='sleep'||bl){x.strokeStyle='#5A3A22';x.lineWidth=4.5;x.beginPath();x.arc(X,Y-4,14,Math.PI*.12,Math.PI*.88);x.stroke()}
  else if(E=='no'){x.strokeStyle='#5A3A22';x.lineWidth=5;x.beginPath();x.moveTo(X-13,Y-6);x.lineTo(X+11,Y+4);x.moveTo(X-13,Y+10);x.lineTo(X+11,Y+4);x.stroke()}
- else{var big=E=='surprise'?1.2:1,ox=lx*.35,oy=ly*.35;x.fillStyle='#5A3A22';ell(X,Y,19*big,24*big);x.fill();x.fillStyle='#E8A93A';ell(X+ox,Y+3+oy,15*big,19*big);x.fill();x.fillStyle='#F7CF7A';ell(X+ox,Y+12+oy,12*big,8*big);x.fill();x.fillStyle='#3A2412';ell(X+ox,Y+2+oy,8*big,11*big);x.fill();x.fillStyle='#fff';ell(X+ox-6,Y-7+oy,6,6.5);x.fill();ell(X+ox+6,Y+9+oy,2.6,2.6);x.fill()}});
+ else{var big=E=='surprise'?1.2:1,ox=lx*.35,oy=ly*.35;x.fillStyle='#5A3A22';ell(X,Y,19*big,24*big);x.fill();x.fillStyle='#526FAE';ell(X+ox,Y+3+oy,15*big,19*big);x.fill();x.fillStyle='#A9C8F4';ell(X+ox,Y+12+oy,12*big,8*big);x.fill();x.fillStyle='#17294E';ell(X+ox,Y+2+oy,8*big,11*big);x.fill();x.fillStyle='#fff';ell(X+ox-6,Y-7+oy,6,6.5);x.fill();ell(X+ox+6,Y+9+oy,2.6,2.6);x.fill()}});
 x.fillStyle=(E=='happy'||E=='eat'||stroking)?'rgba(255,110,120,.6)':'rgba(255,130,140,.38)';ell(-66,-163,17,10);x.fill();ell(66,-163,17,10);x.fill();
 // miệng
 x.strokeStyle='#8A4A4A';x.lineWidth=3.5;
@@ -112,7 +114,7 @@ x.strokeStyle=HL;x.lineWidth=5;x.beginPath();x.arc(-30,-262,52,Math.PI*1.08,Math
 x.strokeStyle=HR;x.lineWidth=7;x.beginPath();x.moveTo(-2,-296);x.quadraticCurveTo(-20,-336+sw,6,-338);x.stroke();
 // kẹp tóc
 x.save();x.translate(-80,-250);x.rotate(-.5);x.fillStyle='#fff';x.strokeStyle='#B8C6E0';x.lineWidth=2;rr(-16,-5,32,10,4);x.fill();x.stroke();x.restore();
-x.save();x.translate(-70,-236);x.rotate(.5);x.fillStyle='#FFD86B';x.strokeStyle='#D4A23A';x.lineWidth=2;rr(-16,-5,32,10,4);x.fill();x.stroke();x.restore();
+x.save();x.translate(-70,-236);x.rotate(.5);x.fillStyle='#fff';x.strokeStyle='#B8C6E0';x.lineWidth=2;rr(-16,-5,32,10,4);x.fill();x.stroke();x.restore();
 x.restore()}
 
 var night=false,IM={},tk0=0;try{var hr=new Date().getHours();night=hr>=21||hr<5;var nv=localStorage.getItem('tau_petnight');if(nv!==null)night=nv=='1'}catch(e){}
