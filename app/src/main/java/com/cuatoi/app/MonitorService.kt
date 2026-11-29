@@ -109,7 +109,7 @@ class MonitorService : Service() {
                 Store.setErr(this@MonitorService, t.toString())
                 pillState("lỗi: ${t.javaClass.simpleName} ${t.message}")
             }
-            if (running) h.postDelayed(this, if (blockRoot != null) 250L else 500L)
+            if (running) h.postDelayed(this, if (blockRoot != null || current.isNotEmpty()) 250L else 500L)
         }
     }
 
@@ -230,7 +230,8 @@ class MonitorService : Service() {
         if (!Usage.hasAccess(this)) return
         if (evFrom == 0L) evFrom = now - 3000L
         val ev = usm().queryEvents(evFrom, now) ?: return
-        evFrom = now - 1000L
+        // Đọc lại 2,5 giây gần nhất: một số máy báo sự kiện chuyển app (vuốt lên, đa nhiệm) trễ hơn 1 giây
+        evFrom = now - 2500L
         val e = UsageEvents.Event()
         while (ev.hasNextEvent()) {
             ev.getNextEvent(e)
