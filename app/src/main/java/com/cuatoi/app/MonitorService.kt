@@ -91,6 +91,11 @@ class MonitorService : Service() {
     private var stEnt = false
     private var stEntUsed = 0L
     private var stEntLim = 0
+    private var stDay = 0L
+    private var liveMs = 0L
+    private var liveAt = 0L
+    private var pillHideAt = 0L
+    private var pillAddedAt = 0L
 
     // Âm thanh
     private var muted = false
@@ -275,6 +280,9 @@ class MonitorService : Service() {
         gates[current]?.leave()
         current = p
         entPkg = ""
+        stPkg = ""
+        liveMs = 0L
+        liveAt = 0L
         if (p.isNotEmpty()) Store.setLast(this, p)
         hideBlock()
         unmute()
@@ -302,8 +310,13 @@ class MonitorService : Service() {
         if (Store.bedActive(this, now) && Ent.set(this).contains(pkg)) return 3
         if (Store.inWin(this, pkg, now)) return 4
         if (!Usage.hasAccess(this)) return 0
-        if (pkg != stPkg || now - stAt >= 5000L) refreshStats(pkg, now)
-        val el = now - stAt
+        // Số liệu nền chỉ tính một lần khi vào app. Sau đó cộng dồn đúng thời gian app thật sự ở trên màn hình,
+        // không cộng thời gian đã rời app (lỗi cũ: thoát rồi vào lại nhanh bị tính như dùng liên tục).
+        if (pkg != stPkg || stDay != T.dayStart(now)) refreshStats(pkg, now)
+        stLim = Store.limitMin(this, pkg)
+        stEntLim = Store.entLimit(this)
+        stEnt = stEntLim > 0 && Ent.set(this).contains(pkg)
+        val el = liveMs
         val hitApp = stLim > 0 && (stUsed + el) / 60000L >= stLim
         val hitEnt = stEnt && (stEntUsed + el) / 60000L >= stEntLim
         return if (hitApp || hitEnt) 1 else 0
@@ -312,6 +325,8 @@ class MonitorService : Service() {
     private fun refreshStats(pkg: String, now: Long) {
         stPkg = pkg
         stAt = now
+        stDay = T.dayStart(now)
+        liveMs = 0L
         stLim = Store.limitMin(this, pkg)
         stEntLim = Store.entLimit(this)
         val ent = Ent.set(this)
@@ -319,7 +334,8 @@ class MonitorService : Service() {
         var u = 0L
         var eu = 0L
         for (s in Usage.sessions(this, T.dayStart(now), now)) {
-            val d = s.end - s.start
+            val d = Math.min(s.end, now) - s.start
+            if (d <= 0L) continue
             if (s.pkg == pkg) u += d
             if (stEnt && ent.contains(s.pkg)) eu += d
         }
@@ -328,7 +344,7 @@ class MonitorService : Service() {
     }
 
     private fun pillText(pkg: String, now: Long): String {
-        val el = if (pkg == stPkg) now - stAt else 0L
+        val el = if (pkg == stPkg) liveMs else 0L
         if (stLim > 0) return "${T.fmt(stUsed + el)} / ${stLim}p"
         if (stEnt) return "Giải trí ${T.fmt(stEntUsed + el)} / ${stEntLim}p"
         return T.fmt(stUsed + el)
@@ -352,6 +368,16 @@ class MonitorService : Service() {
             Notif.show(this, 90, "Hết giờ tập trung", "Làm tốt lắm! Các app đã được mở lại.")
         }
         val on = screenOn()
+        if (current.isNotEmpty() && on) {
+            if (liveAt > 0L) liveMs += Math.min(Math.max(now - liveAt, 0L), 2000L)
+            liveAt = now
+        } else {
+            liveAt = 0L
+        }
+        if (pillHideAt > 0L && now - pillHideAt >= 900L) {
+            pillHideAt = 0L
+            hidePillNow()
+        }
 
         if (now < demoUntil) {
             showPill("Ô thời gian đang hoạt động")
@@ -677,7 +703,7 @@ class MonitorService : Service() {
         val cur = blockRoot
         if (cur != null && blockPkg == pkg && cur.isAttachedToWindow) return
         hideBlock()
-        hidePill()
+        hidePillNow()
         try {
             val v = buildBlock(pkg, reason)
             wm().addView(v, blockParams())
@@ -726,10 +752,15 @@ class MonitorService : Service() {
     /** Ô thời gian được giữ cố định trên màn hình, chỉ đổi chữ và ẩn hiện, không vẽ lại liên tục. */
     private fun showPill(txt: String) {
         if (!canDraw()) return
+        pillHideAt = 0L
         val pos = Store.p(this).getInt("overlay_pos", 0)
         var v = pill
-        if (v != null && !v.isAttachedToWindow) {
-            // Hệ thống đã gỡ cửa sổ mà mình không hay: tạo lại
+        if (v != null && !v.isAttachedToWindow && System.currentTimeMillis() - pillAddedAt > 1500L) {
+            // Hệ thống đã gỡ cửa sổ mà mình không hay: gỡ hẳn bản cũ rồi tạo lại, tránh để lại ô thừa
+            try {
+                wm().removeViewImmediate(v)
+            } catch (e: Exception) {
+            }
             pill = null
             v = null
         }
@@ -752,6 +783,7 @@ class MonitorService : Service() {
                 return
             }
             pill = tv
+            pillAddedAt = System.currentTimeMillis()
             pillPos = pos
             v = tv
         } else if (pillPos != pos) {
@@ -765,7 +797,14 @@ class MonitorService : Service() {
         if (v.visibility != View.VISIBLE) v.visibility = View.VISIBLE
     }
 
+    /** Ẩn có độ trễ nhỏ: trạng thái chớp nhoáng (thoát rồi vào lại nhanh) không làm ô thời gian nhấp nháy. */
     private fun hidePill() {
+        if (pill == null) return
+        if (pillHideAt == 0L) pillHideAt = System.currentTimeMillis()
+    }
+
+    private fun hidePillNow() {
+        pillHideAt = 0L
         val v = pill ?: return
         if (v.visibility != View.GONE) v.visibility = View.GONE
     }
