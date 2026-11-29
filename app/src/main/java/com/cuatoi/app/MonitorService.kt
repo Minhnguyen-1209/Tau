@@ -258,12 +258,16 @@ class MonitorService : Service() {
     private fun isLaunchable(pkg: String): Boolean =
         launchable.getOrPut(pkg) { packageManager.getLaunchIntentForPackage(pkg) != null }
 
+    private var fgOk = true
+
     private fun applyForeground(now: Long) {
         refreshSys(now)
+        fgOk = true
         val pkg = fg
         if (pkg.isEmpty()) {
             // Trống là "chưa rõ", không phải "đã thoát": thoát thật luôn có sự kiện màn hình chính hiện ra.
             // Giữ nguyên app hiện tại tối đa 6 giây (đề phòng thiếu sự kiện) rồi mới coi là đã rời.
+            fgOk = false
             if (emptySince == 0L) emptySince = now
             if (now - emptySince >= 6000L) setCurrent("")
             return
@@ -296,12 +300,16 @@ class MonitorService : Service() {
             setCurrent(p)
             return
         }
+        fgOk = false
         if (p != wantPkg) {
             wantPkg = p
             wantSince = now
             return
         }
-        if (now - wantSince >= 500L) setCurrent(p)
+        if (now - wantSince >= 500L) {
+            setCurrent(p)
+            fgOk = true
+        }
     }
 
     private fun setCurrent(p: String) {
@@ -445,7 +453,9 @@ class MonitorService : Service() {
         val g = gate(pkg)
         g.countdownMs = Store.waitSec(this) * 1000L
         g.unlockMs = Store.openSec(this) * 1000L
-        val st = g.step(now, reason != 0, on)
+        // Khi chưa chắc app còn ở trên màn hình (đang ở đa nhiệm, màn hình chính, app khác thoáng qua)
+        // thì đứng im, không cho đồng hồ đếm ngược hoặc giờ mở khoá chạy.
+        val st = if (fgOk) g.step(now, reason != 0, on) else g.hold()
         val prevPh = lastPh[pkg]
         if (st.phase == Gate.Phase.COUNTDOWN && prevPh != Gate.Phase.COUNTDOWN) Store.blkAdd(this, pkg)
         lastPh[pkg] = st.phase

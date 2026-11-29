@@ -2,7 +2,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:sans-serif;color:#1F2937;background:transparent;touch-action:none;user-select:none}
+body{margin:0;font-family:sans-serif;color:#1F2937;background:transparent;touch-action:pan-y;user-select:none}
+canvas{touch-action:none}
 #app{padding:4px 16px 24px;max-width:480px;margin:0 auto}
 h1{font-size:20px;margin:6px 0 12px}
 .card{background:#fff;border:1px solid #EFE6DE;color:#1F2937;border-radius:18px;padding:14px;margin-bottom:12px}
@@ -65,7 +66,8 @@ function beep(f,d){if(!GS.snd)return;try{ac=ac||new(window.AudioContext||window.
 function buzz(ms){if(!GS.vib)return;try{if(window.TauGame)TauGame.vibrate(ms||15);else if(navigator.vibrate)navigator.vibrate(ms||15)}catch(e){}}
 function setFs(on){fsOn=on;try{if(window.TauGame)TauGame.fullscreen(on);else if(on)document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();else if(document.fullscreenElement)document.exitFullscreen()}catch(e){}}
 function exitFs(){if(fsOn)setFs(false)}
-function leave(){if(stop){stop();stop=null}swf=null;swm=null}
+function ta(){document.body.style.touchAction=(swf||swm)?'none':'pan-y'}
+function leave(){if(stop){stop();stop=null}swf=null;swm=null;ta()}
 function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
 function menu(){leave();exitFs();if(stressT){clearTimeout(stressT);stressT=null}
 var lv=['D','V','K'].map(function(k){return best('snake'+k)}).join(' · ');
@@ -81,7 +83,7 @@ document.getElementById('tF').onclick=function(){setFs(!fsOn);paint()};paint()}
 document.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
 document.addEventListener('touchmove',function(e){if(!swm)return;var t=e.touches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;sx=t.clientX;sy=t.clientY;if(Math.abs(dx)>Math.abs(dy))swm(dx>0?'R':'L');else swm(dy>0?'D':'U')},{passive:true});
 document.addEventListener('touchend',function(e){if(!swf)return;var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;if(Math.abs(dx)>Math.abs(dy))swf(dx>0?'R':'L');else swf(dy>0?'D':'U')},{passive:true});
-function sw(el,f){swf=f}
+function sw(el,f){swf=f;ta()}
 var G={};
 
 G.snake=function(){
@@ -107,7 +109,7 @@ sn.unshift(h);if(eat){sc++;beep(700);buzz(10);food();upd()}else sn.pop();draw()}
 function draw(){x.fillStyle='#FFF4EA';x.fillRect(0,0,400,400);x.fillStyle='#1F2937';x.beginPath();x.arc(fd.x*S+10,fd.y*S+10,8,0,7);x.fill();sn.forEach(function(s,i){x.fillStyle=i?'#F26B1D':'#C2410C';x.fillRect(s.x*S+1,s.y*S+1,S-2,S-2)})}
 document.getElementById('go').onclick=function(){if(st=='ready'||st=='over'){if(st=='over')init();st='run';msg('');run()}else if(st=='run')pause();else if(st=='pause'){st='run';msg('');run()}btn()};
 document.querySelectorAll('.dp button').forEach(function(b){b.onclick=function(){turn(b.dataset.d)}});
-swm=turn;
+swm=turn;ta();
 function vis(){if(document.hidden)pause()}document.addEventListener('visibilitychange',vis);window.addEventListener('blur',pause);
 stop=function(){clearInterval(t);document.removeEventListener('visibilitychange',vis);window.removeEventListener('blur',pause)};
 lvBtns();init()};
@@ -284,7 +286,7 @@ function loop(){if(!over&&!hit(p.m,p.x,p.y+1))p.y++;else if(!over)lock();draw();
 function init(){clearTimeout(t);bd=[];for(var i=0;i<20;i++)bd.push(Array(10).fill(0));sc=0;ln=0;lv=diff=='K'?4:1;over=false;document.getElementById('m').textContent='Vuốt trái phải để di chuyển, vuốt lên để xoay, vuốt xuống để rơi nhanh';np();draw();t=setTimeout(loop,700)}
 document.querySelectorAll('#lvTet button').forEach(function(b){b.onclick=function(){diff=b.dataset.l;document.querySelectorAll('#lvTet button').forEach(function(o){o.className=o===b?'on':''});init()}});
 document.querySelectorAll('.dp button').forEach(function(b){b.onclick=function(){if(b.dataset.a=='N')init();else mv(b.dataset.a)}});
-swf=function(d){mv(d=='U'?'R2':d)};stop=function(){clearTimeout(t)};init()};
+swf=function(d){mv(d=='U'?'R2':d)};ta();stop=function(){clearTimeout(t)};init()};
 G.pen=function(){
 var LV={D:{n:'Dễ',smart:.2,sweep:.9,keep:1,glv:1100,gsp:640},V:{n:'Vừa',smart:.45,sweep:1.25,keep:1,glv:900,gsp:520},K:{n:'Khó',smart:.7,sweep:1.7,keep:1,glv:720,gsp:440}};
 var lv='V',you=0,cpu=0,round=0,phase='idle',done=false,msgT='',role='shoot';

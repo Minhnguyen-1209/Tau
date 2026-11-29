@@ -27,6 +27,12 @@ class Gate(var countdownMs: Long = 15000L, var unlockMs: Long = 60000L) {
         last = 0L
     }
 
+    /** Chưa rõ app có ở trên màn hình hay không: giữ nguyên trạng thái, không cộng thêm thời gian. */
+    fun hold(): State {
+        last = 0L
+        return prev
+    }
+
     /**
      * Gọi liên tục (mỗi 250 ms đến 1 s) khi app đang ở màn hình.
      * [restricted]: app đang bị hạn chế. [screenOn]: màn hình đang sáng và đã mở khoá.
