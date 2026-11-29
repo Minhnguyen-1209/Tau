@@ -92,6 +92,9 @@ class MonitorService : Service() {
     private var stEntUsed = 0L
     private var stEntLim = 0
     private var stDay = 0L
+    private var floorDay = 0L
+    private val floorUsed = HashMap<String, Long>()
+    private var floorEnt = 0L
     private var liveMs = 0L
     private var liveAt = 0L
     private var pillHideAt = 0L
@@ -267,13 +270,38 @@ class MonitorService : Service() {
         }
         emptySince = 0L
         if (pkg == packageName || pkg == home) {
-            setCurrent("")
+            requestCurrent("", now)
             return
         }
         // Bàn phím và cửa sổ hệ thống không có biểu tượng app thì không đổi app hiện tại
         if (imes.contains(pkg)) return
         if (!isLaunchable(pkg)) return
-        setCurrent(pkg)
+        requestCurrent(pkg, now)
+    }
+
+    private var wantPkg = ""
+    private var wantSince = 0L
+
+    /**
+     * Đổi app hiện tại. Từ màn hình chính vào app thì đổi ngay (để chặn kịp); đang ở trong một app mà
+     * thấy app/màn hình khác thoáng qua (YouTube, TikTok mở trình duyệt, chia sẻ, quảng cáo...) thì phải
+     * ổn định ít nhất 0,5 giây mới tính là đã rời, tránh làm mất đếm ngược và ô thời gian.
+     */
+    private fun requestCurrent(p: String, now: Long) {
+        if (p == current) {
+            wantPkg = p
+            return
+        }
+        if (current.isEmpty()) {
+            setCurrent(p)
+            return
+        }
+        if (p != wantPkg) {
+            wantPkg = p
+            wantSince = now
+            return
+        }
+        if (now - wantSince >= 500L) setCurrent(p)
     }
 
     private fun setCurrent(p: String) {
@@ -318,8 +346,19 @@ class MonitorService : Service() {
         stEntLim = Store.entLimit(this)
         stEnt = stEntLim > 0 && Ent.set(this).contains(pkg)
         val el = liveMs
-        val hitApp = stLim > 0 && (stUsed + el) / 60000L >= stLim
-        val hitEnt = stEnt && (stEntUsed + el) / 60000L >= stEntLim
+        // Thời gian dùng trong ngày chỉ tăng, không bao giờ giảm: số liệu hệ thống thoáng thấp hơn
+        // (thiếu sự kiện) sẽ không làm mất trạng thái khoá giữa chừng.
+        if (floorDay != stDay) {
+            floorDay = stDay
+            floorUsed.clear()
+            floorEnt = 0L
+        }
+        val u = Math.max(stUsed + el, floorUsed[pkg] ?: 0L)
+        floorUsed[pkg] = u
+        val eu = Math.max(stEntUsed + el, floorEnt)
+        if (stEnt) floorEnt = eu
+        val hitApp = stLim > 0 && u / 60000L >= stLim
+        val hitEnt = stEnt && eu / 60000L >= stEntLim
         return if (hitApp || hitEnt) 1 else 0
     }
 
@@ -346,9 +385,10 @@ class MonitorService : Service() {
 
     private fun pillText(pkg: String, now: Long): String {
         val el = if (pkg == stPkg) liveMs else 0L
-        if (stLim > 0) return "${T.fmt(stUsed + el)} / ${stLim}p"
-        if (stEnt) return "Giải trí ${T.fmt(stEntUsed + el)} / ${stEntLim}p"
-        return T.fmt(stUsed + el)
+        val u = Math.max(stUsed + el, floorUsed[pkg] ?: 0L)
+        if (stLim > 0) return "${T.fmt(u)} / ${stLim}p"
+        if (stEnt) return "Giải trí ${T.fmt(Math.max(stEntUsed + el, floorEnt))} / ${stEntLim}p"
+        return T.fmt(u)
     }
 
     /* ---------- Vòng lặp chính ---------- */

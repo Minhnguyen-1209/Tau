@@ -513,6 +513,11 @@ object Notif {
             .setSmallIcon(R.drawable.ic_tau_fg)
             .setContentTitle(title)
             .setContentText(if (text.isEmpty()) "Đến giờ rồi" else text)
+            // Kiểu mở rộng: hiện đủ nội dung, không bị cắt thành một dòng
+            .setStyle(Notification.BigTextStyle().bigText(if (text.isEmpty()) "Đến giờ rồi" else text).setBigContentTitle(title))
+            .setColor(0xFFC2410C.toInt())
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
