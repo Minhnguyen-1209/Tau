@@ -31,6 +31,21 @@ canvas#cv{width:100%;height:220px;background:#FAF5F0;border:1px dashed #D6C7BA;b
 .cd button{font-size:30px;min-width:56px;min-height:56px;border:1px solid #F26B1D;background:#FFF4EA;border-radius:12px;margin:4px 6px 0 0}
 .fm{white-space:pre-wrap;font-size:16px;line-height:1.6;background:#FAF5F0;border-radius:12px;padding:10px;margin:6px 0}
 .del{background:#FEE2E2;border-radius:12px;padding:10px;margin-bottom:8px;font-size:14px}
+
+/* Tối ưu giao diện Toán/Lý */
+.stk{position:sticky;top:0;z-index:5;background:#FAF5F0;padding:6px 0 4px;margin:0 -2px}
+.stk input{margin-bottom:6px}
+.chips.sc2{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:4px 0 8px;padding-bottom:2px}.chips.sc2::-webkit-scrollbar{display:none}
+.chips.sc2 span{white-space:nowrap;flex:none}
+.fc{padding:12px 14px}.fc .hd{display:flex;align-items:center;gap:8px;justify-content:space-between}.fc .hd b{font-size:16px}
+.fm{font-size:17px;line-height:1.65}.fm.cl{max-height:6.6em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+.fc .act{display:flex;gap:6px;flex-wrap:wrap}.fc .act .b{flex:1;margin:4px 0 0;min-height:42px}
+.row1{display:flex;gap:8px;align-items:center}.row1 input{margin:0;flex:1}.row1 .b{margin:0;white-space:nowrap;min-height:44px;padding:0 16px}
+.nt{padding:14px 2px;min-height:56px}.nt b{font-size:16px}.sn{font-size:14px}
+.b{min-height:40px}
+.seg button{padding:12px 2px;font-size:15px}
+.fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:22px;width:56px;height:56px;border-radius:50%;border:0;background:#C2410C;color:#fff;font-size:30px;box-shadow:0 6px 18px rgba(194,65,12,.4);z-index:9}
+body{-webkit-text-size-adjust:100%}
 </style></head><body><div id="app"></div>
 <script>
 var $=function(i){return document.getElementById(i)};
@@ -106,7 +121,7 @@ function goTab(i){tab=i;view='list';cur=null;draw()}
 function draw(){if(view=='edit'){editor();return}A.innerHTML=tabs()+'<div id="v"></div>';tab==0?list():lib()}
 
 /* ---------- Danh sách ghi chú ---------- */
-function list(){var h='<div class="card"><button class="b" onclick="newNote()">+ Ghi chú mới</button><input id="sq" placeholder="Tìm trong ghi chú..." oninput="q=this.value;renderList()" value="'+esc(q)+'" style="margin-top:10px"><div class="chips">'+[['all','Tất cả'],['toan','Toán'],['ly','Vật lý'],['khac','Khác']].map(function(c){return '<span class="'+(filt==c[0]?'on':'')+'" onclick="filt=\''+c[0]+'\';draw()">'+c[1]+'</span>'}).join('')+'</div></div><div class="card" id="nl"></div>';$('v').innerHTML=h;renderList()}
+function list(){var h='<div class="stk"><div class="row1"><input id="sq" placeholder="Tìm trong ghi chú..." oninput="q=this.value;renderList()" value="'+esc(q)+'"></div><div class="chips sc2">'+[['all','Tất cả'],['toan','Toán'],['ly','Vật lý'],['khac','Khác']].map(function(c){return '<span class="'+(filt==c[0]?'on':'')+'" onclick="filt=\''+c[0]+'\';draw()">'+c[1]+'</span>'}).join('')+'</div></div><div class="card" id="nl"></div><button class="fab" onclick="newNote()" aria-label="Ghi chú mới">+</button>';$('v').innerHTML=h;renderList()}
 function renderList(){var t=q.toLowerCase(),r=notes.filter(function(n){return(filt=='all'||n.subj==filt)&&(!t||(n.title+' '+n.body+' '+n.topic).toLowerCase().indexOf(t)>=0)}).sort(function(a,b){return b.ts-a.ts}),h='';
 r.forEach(function(n){var d=new Date(n.ts);h+='<div class="nt" onclick="openNote(\''+n.id+'\')"><b>'+esc(n.title||'(chưa có tiêu đề)')+'</b><span class="bd '+n.subj+'">'+SUBJ[n.subj]+(n.topic?' · '+esc(n.topic):'')+'</span><div class="sn">'+esc(n.body.slice(0,160))+'</div><div class="mut">'+d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear()+'</div></div>'});
 $('nl').innerHTML=h||'<div class="mut">'+(notes.length?'Không có ghi chú phù hợp.':'Chưa có ghi chú nào. Bấm "Ghi chú mới" hoặc sao chép một công thức từ tab Công thức.')+'</div>'}
@@ -172,8 +187,10 @@ var gs='';for(var i=0;i<576;i++)gs+=Math.round(u.g[i]*9);syms.push({name:n,ch:$(
 
 /* ---------- Thư viện công thức ---------- */
 var lf='all',lq='';
-function lib(){var h='<div class="card"><input id="lq" placeholder="Tìm công thức (đạo hàm, Newton, ...)" oninput="lq=this.value;libList()" value="'+esc(lq)+'"><div class="chips">'+[['all','Tất cả'],['toan','Toán'],['ly','Vật lý']].map(function(c){return '<span class="'+(lf==c[0]?'on':'')+'" onclick="lf=\''+c[0]+'\';lib()">'+c[1]+'</span>'}).join('')+'</div></div><div id="ll"></div>';$('v').innerHTML=h;libList()}
-function libList(){var t=lq.toLowerCase(),h='';FORM.forEach(function(f,i){if(lf!='all'&&f[0]!=lf)return;if(t&&(f[2]+' '+f[1]+' '+f[3]).toLowerCase().indexOf(t)<0)return;h+='<div class="card"><b>'+esc(f[2])+'</b><span class="bd '+f[0]+'">'+SUBJ[f[0]]+' · '+esc(f[1])+'</span><div class="fm">'+esc(f[3])+'</div><button class="b" onclick="fromLib('+i+')">Chép vào ghi chú mới</button><button class="b g" onclick="cp('+i+')" id="cp'+i+'">Sao chép</button></div>'});
+var lt='all',open_={};
+function lib(){var tops=lf=='all'?[]:TOP[lf];var h='<div class="stk"><input id="lq" placeholder="Tìm công thức (đạo hàm, Newton, ...)" oninput="lq=this.value;libList()" value="'+esc(lq)+'"><div class="chips sc2">'+[['all','Tất cả'],['toan','Toán'],['ly','Vật lý']].map(function(c){return '<span class="'+(lf==c[0]?'on':'')+'" onclick="lf=\''+c[0]+'\';lt=\'all\';lib()">'+c[1]+'</span>'}).join('')+'</div>'+(tops.length?'<div class="chips sc2"><span class="'+(lt=='all'?'on':'')+'" onclick="lt=\'all\';lib()">Mọi chủ đề</span>'+tops.map(function(t,k){return '<span class="'+(lt==t?'on':'')+'" onclick="lt=TOP[lf]['+k+'];lib()">'+esc(t)+'</span>'}).join('')+'</div>':'')+'</div><div id="ll"></div>';$('v').innerHTML=h;libList()}
+function tgl(i){open_[i]=!open_[i];libList()}
+function libList(){var t=lq.toLowerCase(),h='',n=0;FORM.forEach(function(f,i){if(lf!='all'&&f[0]!=lf)return;if(lt!='all'&&f[1]!=lt)return;if(t&&(f[2]+' '+f[1]+' '+f[3]).toLowerCase().indexOf(t)<0)return;n++;var long=f[3].split('\n').length>4,op=open_[i]||!long||t;h+='<div class="card fc"><div class="hd"><b>'+esc(f[2])+'</b><span class="bd '+f[0]+'">'+SUBJ[f[0]]+' · '+esc(f[1])+'</span></div><div class="fm'+(op?'':' cl')+'" '+(long&&!t?'onclick="tgl('+i+')"':'')+'>'+esc(f[3])+'</div>'+(long&&!t?'<div class="mut" style="text-align:center;margin:-2px 0 2px" onclick="tgl('+i+')">'+(op?'▲ Thu gọn':'▼ Xem đủ')+'</div>':'')+'<div class="act"><button class="b" onclick="fromLib('+i+')">+ Ghi chú</button><button class="b g" onclick="cp('+i+')" id="cp'+i+'">Sao chép</button></div></div>'});
 $('ll').innerHTML=h||'<div class="card mut">Không tìm thấy công thức.</div>'}
 function fromLib(i){var f=FORM[i];filt=f[0];newNote(f[0],f[2],f[3]);cur.topic=f[1];tab=0}
 function cp(i){var t=FORM[i][3],b=$('cp'+i);function ok(){b.textContent='Đã sao chép'}try{navigator.clipboard.writeText(t).then(ok,function(){fb()})}catch(e){fb()}function fb(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){b.textContent='Không sao chép được'}a.remove()}}
