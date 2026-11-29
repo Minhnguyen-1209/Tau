@@ -445,6 +445,8 @@ class MainActivity : Activity() {
         val w = WebView(this)
         w.settings.javaScriptEnabled = true
         w.settings.domStorageEnabled = true
+        w.settings.textZoom = 100
+        w.overScrollMode = View.OVER_SCROLL_NEVER
         w.webViewClient = WebViewClient()
         w.setBackgroundColor(Color.TRANSPARENT)
         w.addJavascriptInterface(GameBridge(), "TauGame")
@@ -632,6 +634,9 @@ class MainActivity : Activity() {
         if (i == 3 || i == 7) webMode = if (i == 7) "eng" else "life"
         applyWebMode()
         gameWeb.visibility = if (i == 4) View.VISIBLE else View.GONE
+        // Trang ẩn thì dừng hẳn WebView (animation, timer, render) để đỡ tốn pin và mượt hơn
+        if (i == 4) gameWeb.onResume() else gameWeb.onPause()
+        if (i == 6) sciWeb.onResume() else sciWeb.onPause()
         wellWeb.visibility = if (i == 5) View.VISIBLE else View.GONE
         sciWeb.visibility = if (i == 6) View.VISIBLE else View.GONE
         if (i == 5) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

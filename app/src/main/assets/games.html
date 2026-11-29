@@ -42,7 +42,9 @@ canvas{display:block;width:100%;background:#FAF5F0;border-radius:12px}
 .menu button,.b,.lvs button,.gz button,.dp .b,.sdp .b{transition:transform .12s ease,box-shadow .12s ease,filter .12s ease}
 .menu button:active,.b:active,.lvs button:active,.gz button:active,.dp .b:active,.sdp .b:active{transform:scale(.98);filter:brightness(.97)}
 .card{box-shadow:0 5px 18px rgba(80,55,35,.055)}
-canvas{image-rendering:auto}
+canvas{image-rendering:auto;contain:layout paint;-webkit-text-size-adjust:100%}
+html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
+button{touch-action:manipulation;font-family:inherit}
 
 /* Sudoku: đường lưới rõ, ô chọn nổi bật và chữ co giãn theo màn hình */
 .sdg{box-shadow:0 5px 16px rgba(31,41,55,.09)}
@@ -193,7 +195,7 @@ function ptr(c,f,g,h){function pos(e){var r=c.getBoundingClientRect();return[(e.
 c.addEventListener('pointerdown',function(e){down=true;try{c.setPointerCapture(e.pointerId)}catch(x){}var p=pos(e);f(p[0],p[1])});
 c.addEventListener('pointermove',function(e){if(!down)return;var p=pos(e);g&&g(p[0],p[1])});
 function up(){if(down){down=false;h&&h()}}c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up)}
-function loop(fn){var id,on=true;function f(){if(!on)return;fn();id=requestAnimationFrame(f)}f();stop=function(){on=false;cancelAnimationFrame(id)}}
+function loop(fn){var id,on=true,lt=0;function f(ts){if(!on)return;id=requestAnimationFrame(f);if(document.hidden)return;if(ts-lt<15)return;lt=ts;fn()}fn();id=requestAnimationFrame(f);stop=function(){on=false;cancelAnimationFrame(id)}}
 var COLS=['#F26B1D','#F59E0B','#10B981','#3B82F6','#8B5CF6','#EC4899'];
 // Character-care module is loaded from pet.js.
 ST.bub=function(){stFrame('Nổ bóng bóng','<canvas id="c" width="400" height="520" style="touch-action:none"></canvas>');
