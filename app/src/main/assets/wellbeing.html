@@ -19,6 +19,7 @@ h1{display:none}
 .chk{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .chk span{border:1px solid #D1D5DB;border-radius:16px;padding:6px 10px;font-size:13px}
 .chk span.on{background:#FED7AA;border-color:#C2410C}
+input:not([type]),input[type=text],input[type=number],select{width:100%;min-width:0;border:1px solid #D1D5DB;border-radius:10px;padding:10px;font-size:14px;background:#fff;color:#1F2937}
 textarea{width:100%;border:1px solid #D1D5DB;border-radius:10px;padding:8px;font-size:14px}
 .big{font-size:34px;font-weight:bold}
 .bars{display:flex;align-items:flex-end;gap:3px;height:90px;margin-top:8px}
@@ -52,10 +53,12 @@ function avg(a){return a.length?a.reduce(function(s,x){return s+x},0)/a.length:0
 var WD=['CN','T2','T3','T4','T5','T6','T7'];
 var hasT=typeof TauApp!=='undefined';
 function nat(f){if(!hasT)return null;try{return JSON.parse(TauApp[f]())}catch(e){return null}}
-function tabs(){return '<h1>Bản thân</h1><div class="seg">'+['Cảm xúc','Thể thao','Báo cáo','Chăm máy','Calo','Nước'].map(function(n,i){return '<button class="'+(i==sub?'on':'')+'" onclick="go('+i+')">'+n+'</button>'}).join('')+'</div>'}
+function tabs(){return '<h1>Bản thân</h1><div class="seg">'+['Cảm xúc','Thể thao','Ăn uống','Báo cáo'].map(function(n,i){return '<button class="'+(i==sub?'on':'')+'" onclick="go('+i+')">'+n+'</button>'}).join('')+'</div>'}
+function prof(){var p=null;try{p=JSON.parse(TauApp.profJson()||'{}')}catch(e){}
+if(p&&(p.age||p.h||p.w))return p;var o=ls('tau_prof',{});if(o&&(o.age||o.h||o.w)){try{TauApp.setProf(JSON.stringify(o))}catch(e){}return o}return p||{}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function go(i){if(timer){clearInterval(timer);timer=null}sub=i;draw()}
-function draw(){A.innerHTML=tabs()+'<div id="v"></div>';[mood,sport,report,care,nutri,water][sub]()}
+function draw(){A.innerHTML=tabs()+'<div id="v"></div>';[mood,sport,eat,report][sub]()}
 
 /* ---------- Cảm xúc ---------- */
 var FAC=[['v','Vui vẻ',false],['e','Năng lượng',false],['z','Căng thẳng (cao là căng)',true],['s','Ngủ ngon đêm qua',false]];
@@ -199,26 +202,29 @@ if(mins>=1){var d=ls('tau_med',{}),k=key(new Date());d[k]=(d[k]||0)+mins;sv('tau
 if(done)beep(660,600);$('v').innerHTML='<div class="card"><div class="ex">'+(done?'Hoàn thành 🧘':'Đã dừng')+'</div><div class="mut" style="text-align:center;margin:8px 0">'+(mins>=1?'Đã ghi '+mins+' phút tĩnh tâm.':'Chưa đủ 1 phút nên chưa ghi.')+' Từ từ mở mắt, hít một hơi sâu rồi hãy đứng lên.</div><div style="text-align:center"><button class="b" onclick="go(1)">Xong</button></div></div>'}
 
 /* ---------- Mức tập đủ ---------- */
-function goalCard(wk7,tm){var p=ls('tau_prof',{}),age=+p.age||0,tgt,txt;
+function goalCard(wk7,tm){var p=prof(),age=+p.age||0,tgt,txt;
 if(age&&age<18){tgt=420;txt='Dưới 18 tuổi: WHO khuyến nghị trung bình 60 phút mỗi ngày vận động từ vừa đến mạnh (khoảng 420 phút mỗi tuần), cộng thêm bài tăng cơ và xương ít nhất 3 ngày mỗi tuần.'}
 else if(age>=65){tgt=150;txt='Từ 65 tuổi: ít nhất 150 phút mỗi tuần mức vừa, thêm bài thăng bằng và sức mạnh 3 ngày mỗi tuần.'}
 else{tgt=150;txt='Người lớn: WHO khuyến nghị 150 đến 300 phút mỗi tuần vận động mức vừa (hoặc 75 đến 150 phút mức mạnh), thêm bài sức mạnh (squat, hít đất, plank) ít nhất 2 ngày.'}
 var pc=Math.min(100,Math.round(wk7*100/tgt)),msg=wk7>=tgt?'Bạn đã đạt mức khuyến nghị tuần này 🎉':'Còn thiếu '+(tgt-wk7)+' phút để đủ mức tuần này (khoảng '+Math.ceil((tgt-wk7)/7)+' phút mỗi ngày trong 7 ngày tới).';
-return '<div class="card"><h3>Tập bao nhiêu là đủ?</h3><div class="mut">'+txt+(age?'':' (Chưa có tuổi nên đang dùng mức người lớn. Nhập tuổi ở tab Calo.)')+'</div><div style="height:10px;background:#EFE6DE;border-radius:6px;margin:10px 0;overflow:hidden"><div style="height:100%;width:'+pc+'%;background:#C2410C"></div></div><div><b>'+wk7+' / '+tgt+' phút</b> trong 7 ngày qua</div><div class="mut">'+msg+' Đây là khuyến nghị chung cho người khoẻ mạnh, không thay lời bác sĩ.</div></div>'}
+return '<div class="card"><h3>Tập bao nhiêu là đủ?</h3><div class="mut">'+txt+(age?'':' (Chưa có tuổi nên đang dùng mức người lớn. Nhập tuổi trong Cài đặt (nút ⚙).)')+'</div><div style="height:10px;background:#EFE6DE;border-radius:6px;margin:10px 0;overflow:hidden"><div style="height:100%;width:'+pc+'%;background:#C2410C"></div></div><div><b>'+wk7+' / '+tgt+' phút</b> trong 7 ngày qua</div><div class="mut">'+msg+' Đây là khuyến nghị chung cho người khoẻ mạnh, không thay lời bác sĩ.</div></div>'}
 
 /* ---------- Calo ---------- */
 var FOOD=[['Cơm trắng (1 chén)',200],['Phở bò (1 tô)',450],['Phở gà (1 tô)',400],['Bún chả (1 phần)',600],['Bún bò Huế (1 tô)',500],['Bún riêu (1 tô)',450],['Hủ tiếu (1 tô)',450],['Cơm tấm sườn (1 đĩa)',650],['Cơm chiên (1 đĩa)',550],['Bánh mì thịt (1 ổ)',400],['Bánh mì trứng (1 ổ)',350],['Mì gói (1 gói)',380],['Xôi (1 gói)',350],['Bánh cuốn (1 đĩa)',300],['Bánh xèo (1 cái)',350],['Gỏi cuốn (1 cuốn)',70],['Chả giò (1 cuốn)',80],['Trứng luộc (1 quả)',75],['Trứng chiên (1 quả)',110],['Thịt kho (1 phần)',250],['Cá kho (1 phần)',150],['Ức gà luộc (100g)',165],['Gà rán (1 miếng)',250],['Rau xào (1 đĩa)',80],['Canh rau (1 chén)',40],['Đậu hũ chiên (1 miếng)',90],['Chuối (1 quả)',90],['Táo (1 quả)',80],['Cam (1 quả)',60],['Dưa hấu (1 miếng)',45],['Sữa tươi (1 hộp 180ml)',130],['Sữa chua (1 hộp)',100],['Cà phê sữa (1 ly)',130],['Cà phê đen không đường',5],['Trà sữa (1 ly)',350],['Nước ngọt (1 lon)',140],['Nước cam vắt (1 ly)',110],['Chè (1 ly)',250],['Kem (1 cây)',150],['Bánh bao (1 cái)',250],['Bánh quy (1 cái)',50],['Snack (1 gói)',250],['Khoai tây chiên (1 phần)',350],['Pizza (1 lát)',280],['Hamburger (1 cái)',500],['Yến mạch (1 chén)',150],['Hạt điều/đậu phộng (1 nắm)',170]];
 var NF={q:'',cust:false};
-function nutri(){var p=ls('tau_prof',{}),fd=ls('tau_food',{}),t=key(new Date()),L=fd[t]||[],sum=0;L.forEach(function(e){sum+=e.k});
+function nutri(){if(sub==2){eat();return}nutri_()}
+function water(){if(sub==2){eat();return}water_()}
+var OUT='v';
+function eat(){$('v').innerHTML='<div id="ev0"></div><div id="ev1"></div><div id="ev2"></div>';OUT='ev0';habit();OUT='ev1';water_();OUT='ev2';nutri_();OUT='v'}
+function nutri_(){var p=prof(),fd=ls('tau_food',{}),t=key(new Date()),L=fd[t]||[],sum=0;L.forEach(function(e){sum+=e.k});
 var bm=bmr(p),tdee=bm?Math.round(bm*(+p.act||1.375)):0,tg=tdee?tdee+({lose:-400,keep:0,gain:300}[p.goal||'keep']):0,work=ls('tau_work',{}),ex=Math.round((work[t]||0)*0.1*(+p.w||60));
 var h='<div class="card"><h3>Calo hôm nay</h3><div class="big">'+sum+' kcal</div>'+(tg?'<div class="mut">Mục tiêu ăn: khoảng '+tg+' kcal/ngày · còn '+(tg-sum+ex)+' kcal (đã cộng khoảng '+ex+' kcal do tập '+(work[t]||0)+' phút)</div>':'<div class="mut">Điền hồ sơ bên dưới để tính mục tiêu calo.</div>')+'<div class="mut">Số calo trong danh sách chỉ là ước lượng cho một khẩu phần thường gặp, khẩu phần thực tế có thể lệch nhiều. Chưa có nhận diện món ăn qua ảnh.</div></div>';
 h+='<div class="card"><h3>Thêm món đã ăn</h3><input id="fq" placeholder="Tìm món (phở, cơm, trà sữa...)" value="'+esc(NF.q)+'" oninput="NF.q=this.value;fl()"><div id="fl" style="max-height:220px;overflow:auto;margin-top:8px"></div><div style="display:flex;gap:6px;margin-top:8px"><input id="cn" placeholder="Món khác" style="flex:2"><input id="ck" type="number" placeholder="kcal" style="flex:1"><button class="b" onclick="addCust()">Thêm</button></div></div>';
 h+='<div class="card"><h3>Đã ăn hôm nay</h3>'+(L.length?L.map(function(e,i){return '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #EFE6DE"><span>'+esc(e.n)+'</span><span><b>'+e.k+'</b> kcal <button class="b g" onclick="delFood('+i+')">×</button></span></div>'}).join(''):'<div class="mut">Chưa ghi món nào.</div>')+'</div>';
-h+='<div class="card"><h3>Hồ sơ của bạn</h3><div class="mut">Chỉ lưu trên máy. Dùng công thức Mifflin-St Jeor để ước tính, kết quả chỉ mang tính tham khảo.</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px"><select id="ps"><option value="m"'+(p.sex!='f'?' selected':'')+'>Nam</option><option value="f"'+(p.sex=='f'?' selected':'')+'>Nữ</option></select><input id="pa" type="number" placeholder="Tuổi" value="'+(p.age||'')+'"><input id="ph" type="number" placeholder="Cao (cm)" value="'+(p.h||'')+'"><input id="pw" type="number" placeholder="Nặng (kg)" value="'+(p.w||'')+'"><select id="pc"><option value="1.2">Ít vận động</option><option value="1.375">Vận động nhẹ</option><option value="1.55">Vận động vừa</option><option value="1.725">Vận động nhiều</option></select><select id="pg"><option value="lose">Giảm cân</option><option value="keep">Giữ cân</option><option value="gain">Tăng cân</option></select></div><button class="b" style="margin-top:8px" onclick="saveProf()">Lưu hồ sơ</button>'+(tdee?'<div class="mut" style="margin-top:8px">Cơ thể đốt khoảng '+Math.round(bm)+' kcal/ngày khi nghỉ, khoảng '+tdee+' kcal/ngày với mức vận động đã chọn.'+(bmi(p)?' BMI '+bmi(p)+'.':'')+'</div>':'')+'</div>';
-$('v').innerHTML=h;if($('pc'))$('pc').value=p.act||'1.375';if($('pg'))$('pg').value=p.goal||'keep';fl()}
+h+='<div class="card"><h3>Hồ sơ của bạn</h3>'+(p.age||p.h||p.w?'<div>'+(p.sex=='f'?'Nữ':'Nam')+(p.age?' · '+p.age+' tuổi':'')+(p.h?' · '+p.h+' cm':'')+(p.w?' · '+p.w+' kg':'')+(bmi(p)?' · BMI '+bmi(p):'')+'</div>':'<div class="mut">Chưa có thông tin.</div>')+'<div class="mut">Nhập hoặc sửa tuổi, chiều cao, cân nặng, mức vận động trong Cài đặt (nút ⚙ góc trên phải). Dữ liệu chỉ lưu trên máy.</div><button class="b" onclick="try{TauApp.openSettings()}catch(e){}">Mở Cài đặt</button></div>';
+$(OUT).innerHTML=h;fl()}
 function bmr(p){if(!(+p.w&&+p.h&&+p.age))return 0;return 10*p.w+6.25*p.h-5*p.age+(p.sex=='f'?-161:5)}
 function bmi(p){return (+p.w&&+p.h)?(p.w/Math.pow(p.h/100,2)).toFixed(1):''}
-function saveProf(){sv('tau_prof',{sex:$('ps').value,age:+$('pa').value,h:+$('ph').value,w:+$('pw').value,act:+$('pc').value,goal:$('pg').value});nutri()}
 function fl(){var q=NF.q.toLowerCase(),e=$('fl');if(!e)return;var r=FOOD.map(function(f,i){return [f,i]}).filter(function(x){return !q||x[0][0].toLowerCase().indexOf(q)>=0}).slice(0,40);
 e.innerHTML=r.length?r.map(function(x){return '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #EFE6DE"><span>'+x[0][0]+'</span><span>'+x[0][1]+' kcal <button class="b" onclick="addFood('+x[1]+')">+</button></span></div>'}).join(''):'<div class="mut">Không thấy, hãy nhập món khác ở dưới.</div>'}
 function addFood(i){var fd=ls('tau_food',{}),t=key(new Date());(fd[t]=fd[t]||[]).push({n:FOOD[i][0],k:FOOD[i][1]});sv('tau_food',fd);var q=NF.q;nutri();NF.q=q}
@@ -226,14 +232,14 @@ function addCust(){var n=$('cn').value.trim(),k=+$('ck').value;if(!n||!(k>0))ret
 function delFood(i){var fd=ls('tau_food',{}),t=key(new Date());(fd[t]||[]).splice(i,1);sv('tau_food',fd);nutri()}
 
 /* ---------- Nước uống ---------- */
-function waterGoal(){var p=ls('tau_prof',{});return p.w?Math.round(p.w*35/50)*50:2000}
-function water(){var wd=ls('tau_water',{}),t=key(new Date()),v=wd[t]||0,g=waterGoal(),pc=Math.min(100,Math.round(v*100/g)),rs={};try{if(window.TauApp&&TauApp.waterState)rs=JSON.parse(TauApp.waterState())}catch(e){}
-var h='<div class="card" style="text-align:center"><h3>Nước uống hôm nay</h3><div style="width:120px;height:160px;margin:10px auto;border:4px solid #60A5FA;border-radius:8px 8px 28px 28px;position:relative;overflow:hidden;background:#F0F7FF"><div style="position:absolute;left:0;right:0;bottom:0;height:'+pc+'%;background:linear-gradient(#93C5FD,#3B82F6);transition:height .5s"></div><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:22px;color:'+(pc>55?'#fff':'#1E40AF')+'">'+pc+'%</div></div><div class="big">'+v+' / '+g+' ml</div><div class="mut">Mục tiêu khoảng 35 ml mỗi kg cân nặng'+(ls('tau_prof',{}).w?'':' (chưa nhập cân nặng nên đang dùng 2000 ml; nhập ở tab Calo)')+'. Nhu cầu thực tế thay đổi theo thời tiết, vận động và sức khoẻ.</div><div style="margin-top:10px">'+[150,250,350,500].map(function(m){return '<button class="b" style="margin:3px" onclick="addWater('+m+')">+'+m+'</button>'}).join('')+'</div><div style="margin-top:6px"><button class="b g" onclick="addWater(-250)">Trừ 250 (bấm nhầm)</button></div></div>';
+function waterGoal(){var p=prof();return p.w?Math.round(p.w*35/50)*50:2000}
+function water_(){var wd=ls('tau_water',{}),t=key(new Date()),v=wd[t]||0,g=waterGoal(),pc=Math.min(100,Math.round(v*100/g)),rs={};try{if(window.TauApp&&TauApp.waterState)rs=JSON.parse(TauApp.waterState())}catch(e){}
+var h='<div class="card" style="text-align:center"><h3>Nước uống hôm nay</h3><div style="width:120px;height:160px;margin:10px auto;border:4px solid #60A5FA;border-radius:8px 8px 28px 28px;position:relative;overflow:hidden;background:#F0F7FF"><div style="position:absolute;left:0;right:0;bottom:0;height:'+pc+'%;background:linear-gradient(#93C5FD,#3B82F6);transition:height .5s"></div><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:22px;color:'+(pc>55?'#fff':'#1E40AF')+'">'+pc+'%</div></div><div class="big">'+v+' / '+g+' ml</div><div class="mut">Mục tiêu khoảng 35 ml mỗi kg cân nặng'+(prof().w?'':' (chưa nhập cân nặng nên đang dùng 2000 ml; nhập ở Cài đặt)')+'. Nhu cầu thực tế thay đổi theo thời tiết, vận động và sức khoẻ.</div><div style="margin-top:10px">'+[150,250,350,500].map(function(m){return '<button class="b" style="margin:3px" onclick="addWater('+m+')">+'+m+'</button>'}).join('')+'</div><div style="margin-top:6px"><button class="b g" onclick="addWater(-250)">Trừ 250 (bấm nhầm)</button></div></div>';
 h+='<div class="card"><h3>7 ngày gần đây</h3>';
 for(var i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var k=key(d),x=wd[k]||0,w=Math.min(100,Math.round(x*100/g));h+='<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><span style="width:44px" class="mut">'+(d.getDate()+'/'+(d.getMonth()+1))+'</span><div style="flex:1;height:10px;background:#E5EEFB;border-radius:6px;overflow:hidden"><div style="height:100%;width:'+w+'%;background:#3B82F6"></div></div><span style="width:56px;text-align:right" class="mut">'+x+'</span></div>'}
 h+='</div>';
 h+='<div class="card"><h3>Nhắc uống nước</h3>'+(window.TauApp&&TauApp.waterRemind?'<div class="mut">'+(rs.on?'Đang bật: cứ '+rs.interval+' phút nhắc một lần trong ngày (7h đến 22h).':'Đang tắt.')+'</div><div style="margin-top:8px">'+[60,90,120].map(function(m){return '<button class="b'+(rs.on&&rs.interval==m?'':' g')+'" style="margin:3px" onclick="setWater(true,'+m+')">Mỗi '+m+' phút</button>'}).join('')+'<button class="b g" style="margin:3px" onclick="setWater(false,90)">Tắt</button></div>':'<div class="mut">Chỉ dùng được trong app Tau.</div>')+'</div>';
-$('v').innerHTML=h}
+$(OUT).innerHTML=h}
 function addWater(m){var wd=ls('tau_water',{}),t=key(new Date());wd[t]=Math.max(0,(wd[t]||0)+m);sv('tau_water',wd);if(m>0){beep(520,80)}water()}
 function setWater(on,m){try{TauApp.waterRemind(on,m)}catch(e){}water()}
 
@@ -265,32 +271,19 @@ if(ms.length<4)tips.push(['','Bạn mới chấm cảm xúc '+ms.length+' ngày.
 if(!tips.length)tips.push(['ok','Tuần này khá cân bằng. Chọn một mục tiêu nhỏ cho tuần sau và giữ đều.']);
 tips.forEach(function(t){h+='<div class="tip '+t[0]+'">'+t[1]+'</div>'});return h+'</div>'}
 
-/* ---------- Chăm sóc máy ---------- */
-function care(){var d=dev=nat('deviceJson');var h='';
-if(!d){$('v').innerHTML='<div class="card"><div class="mut">Chưa đọc được thông tin máy. Hãy mở trong app Tau.</div></div>'+tipsHtml();return}
-var GB=1073741824,used=d.st-d.sf,sp=Math.round(used*100/d.st),rp=Math.round((d.rt-d.ra)*100/d.rt);
-h+='<div class="card"><h3>Pin</h3><div class="big">'+d.bp+'%</div><div class="pb"><i style="width:'+d.bp+'%"></i></div><div class="mut">'+(d.ch?'Đang sạc':'Không sạc')+' · nhiệt độ '+d.bt.toFixed(1)+'°C · tình trạng: '+d.bh+'</div></div>';
-h+='<div class="card"><h3>Bộ nhớ</h3><div class="row"><span>Đã dùng</span><b>'+(used/GB).toFixed(1)+' / '+(d.st/GB).toFixed(0)+' GB ('+sp+'%)</b></div><div class="pb"><i style="width:'+sp+'%"></i></div><div class="row"><span>RAM đang dùng</span><b>'+rp+'%</b></div><div class="row"><span>Số app đã cài</span><b>'+d.ac+'</b></div></div>';
-h+='<div class="card"><h3>Việc nên làm ngay</h3>';var t=[];
-if(d.ch&&d.bp>=90)t.push(['w','Pin đã '+d.bp+'%, hãy rút sạc. Giữ pin trong khoảng 20 đến 80% giúp pin bền hơn nhiều năm.']);
-if(!d.ch&&d.bp<=20)t.push(['w','Pin còn '+d.bp+'%, nên sạc sớm. Để pin cạn về 0 thường xuyên làm pin chai nhanh.']);
-if(d.bt>=40)t.push(['w','Máy đang nóng '+d.bt.toFixed(0)+'°C. Ngừng sạc hoặc chơi game, bỏ ốp ra, tránh nắng.']);
-if(sp>=85)t.push(['w','Bộ nhớ đã đầy '+sp+'%. Xoá video, ảnh trùng, file tải về và app ít dùng. Máy đầy bộ nhớ chạy chậm và dễ lỗi.']);
-else if(sp>=70)t.push(['','Bộ nhớ dùng '+sp+'%. Nên dọn bớt trước khi đầy.']);
-if(rp>=85)t.push(['','RAM đang bị dùng nhiều. Khởi động lại máy sẽ giúp máy mượt hơn.']);
-if(d.un&&d.un.length)t.push(['','Những app chưa thấy bạn mở gần đây: '+d.un.join(', ')+'. Nếu không cần, hãy gỡ để nhẹ máy và an toàn hơn.']);
-if(!t.length)t.push(['ok','Máy đang ở trạng thái tốt, chưa cần làm gì thêm.']);
-t.forEach(function(x){h+='<div class="tip '+x[0]+'">'+x[1]+'</div>'});
-h+='<button class="b" onclick="op(\'storage\')">Mở cài đặt bộ nhớ</button><button class="b" onclick="op(\'battery\')">Tiết kiệm pin</button><button class="b" onclick="op(\'apps\')">Danh sách app</button></div>';
-var on=true;try{on=TauApp.getFlag('charge_alert')}catch(e){}
-h+='<div class="card"><h3>Nhắc bảo vệ pin</h3><div class="mut">Tau báo khi đang sạc đến 80% và khi máy nóng trên 42°C.</div><button class="b" id="fl" onclick="flag()">'+(on?'Đang bật · bấm để tắt':'Đang tắt · bấm để bật')+'</button></div>';
-$('v').innerHTML=h+tipsHtml()}
-function flag(){try{var n=!TauApp.getFlag('charge_alert');TauApp.setFlag('charge_alert',n);$('fl').textContent=n?'Đang bật · bấm để tắt':'Đang tắt · bấm để bật'}catch(e){}}
-function op(n){try{TauApp.openSetting(n)}catch(e){}}
-function tipsHtml(){var G=[['Sạc pin',['Giữ pin trong khoảng 20 đến 80%, không cần sạc đầy 100% mỗi lần.','Dùng sạc và cáp chính hãng hoặc đạt chuẩn, tránh sạc dỏm.','Không vừa sạc vừa chơi game nặng hoặc quay video, máy sẽ nóng và pin chai nhanh.','Sạc qua đêm thì bật chế độ sạc tối ưu của máy nếu có.','Tháo ốp khi sạc nhanh nếu thấy máy nóng.']],
-['Nhiệt độ',['Không để máy dưới nắng, trong xe đóng kín hoặc dưới gối khi sạc.','Máy nóng thì tắt màn hình, nghỉ vài phút, đừng bỏ vào tủ lạnh.']],
-['Dọn dẹp bộ nhớ',['Xoá video và ảnh trùng, sao lưu ảnh lên đám mây rồi xoá bản trong máy.','Dọn thư mục Download và file tin nhắn (Zalo, Messenger) mỗi tháng.','Xoá cache của app nặng (TikTok, Facebook, trình duyệt) trong cài đặt app.','Gỡ app lâu không dùng, nhất là app tự khởi động nền.','Chừa trống ít nhất 15% bộ nhớ.']],
-['Mượt và an toàn',['Khởi động lại máy khoảng một lần mỗi tuần.','Cập nhật hệ thống và app, chỉ cài app từ kho chính thức.','Đừng bấm vào link lạ, đặt khoá màn hình và bật tìm máy bị mất.','Dùng màn hình sáng vừa phải, bật tự động chỉnh độ sáng để tiết kiệm pin.','Làm sạch cổng sạc bằng que nhựa nhẹ nhàng nếu sạc chập chờn.']]];
-return G.map(function(g){return '<div class="card"><h3>'+g[0]+'</h3>'+g[1].map(function(t){return '<div class="tip">'+t+'</div>'}).join('')+'</div>'}).join('')}
+/* ---------- Thói quen hôm nay + lời khuyên theo hồ sơ ---------- */
+function habit(){var p=prof(),t=key(new Date()),wd=ls('tau_water',{}),fd=ls('tau_food',{}),work=ls('tau_work',{}),wv=wd[t]||0,wg=waterGoal(),sum=0;(fd[t]||[]).forEach(function(e){sum+=e.k});
+var age=+p.age||0,B=+bmi(p)||0,bm=bmr(p),tdee=bm?Math.round(bm*(+p.act||1.375)):0,tg=tdee?tdee+({lose:-400,keep:0,gain:300}[p.goal||'keep']):0,wk7=0;for(var i=0;i<7;i++){var d=new Date();d.setDate(d.getDate()-i);wk7+=work[key(d)]||0}
+var tips=[];
+if(!(p.age&&p.h&&p.w))tips.push(['w','Chưa có tuổi, chiều cao, cân nặng nên lời khuyên chỉ ở mức chung. Hãy nhập trong Cài đặt (nút ⚙) để Tau tính calo, nước và mức tập cho đúng người bạn.']);
+else{
+ var cat=age&&age<18?'Dưới 18 tuổi cần so BMI với biểu đồ tăng trưởng theo tuổi và giới, con số chỉ để tham khảo.':B<18.5?'Thiếu cân (theo chuẩn châu Á): ưu tiên ăn đủ đạm, tinh bột, ăn thêm bữa phụ và tập sức mạnh nhẹ.':B<23?'Cân nặng trong mức khoẻ mạnh (theo chuẩn châu Á). Hãy giữ thói quen hiện tại.':B<25?'Hơi thừa cân (theo chuẩn châu Á): giảm đồ ngọt, nước có đường, tăng đi bộ nhanh mỗi ngày.':'Thừa cân (theo chuẩn châu Á): giảm dần khẩu phần, hạn chế đồ chiên và nước ngọt, tăng vận động đều đặn. Cân nhắc gặp bác sĩ nếu có bệnh nền.';
+ tips.push(['',"BMI "+B+". "+cat]);
+ var sl=age&&age<14?'9 đến 11 giờ':age&&age<18?'8 đến 10 giờ':age>=65?'7 đến 8 giờ':'7 đến 9 giờ';tips.push(['','Giấc ngủ phù hợp với bạn: '+sl+' mỗi đêm. Tắt màn hình trước khi ngủ ít nhất 30 phút.']);
+ tips.push([wv>=wg?'ok':'','Nước: hôm nay '+wv+' / '+wg+' ml (mục tiêu theo cân nặng '+p.w+' kg).'+(wv<wg?' Còn thiếu '+(wg-wv)+' ml, uống thêm vài ngụm mỗi giờ.':' Đủ rồi!')]);
+ if(tg)tips.push([sum>tg+200?'w':'','Calo: đã ăn '+sum+' / khoảng '+tg+' kcal mỗi ngày'+(p.goal=='lose'?' (đang giảm cân)':p.goal=='gain'?' (đang tăng cân)':'')+'.'+(sum>tg+200?' Bữa sau nên ăn nhẹ hơn.':'')]);
+ var need=age&&age<18?420:150;tips.push([wk7>=need?'ok':'','Vận động: '+wk7+' / '+need+' phút trong 7 ngày'+(wk7>=need?', đạt mức khuyến nghị.':'. Mỗi ngày thêm khoảng '+Math.ceil((need-wk7)/7)+' phút là đủ.')]);
+}
+var h='<div class="card"><h3>Lời khuyên cho bạn</h3>';tips.forEach(function(x){h+='<div class="tip '+x[0]+'">'+x[1]+'</div>'});h+='<div class="mut" style="margin-top:8px">Khuyến nghị chung cho người khoẻ mạnh, không thay lời bác sĩ.</div></div>';$(OUT).innerHTML=h}
 draw();
 </script></body></html>

@@ -117,7 +117,7 @@ class MainActivity : Activity() {
     private val line = Color.parseColor("#EFE6DE")
     private val folds = HashMap<String, Boolean>()
     private val groupPages = arrayOf(intArrayOf(0, 1, 2), intArrayOf(5, 3, 4, 8), intArrayOf(7, 6))
-    private val groupNames = arrayOf(arrayOf("Thời gian", "Tập trung", "Nhắc nhở"), arrayOf("Bản thân", "Tiền & ghi chú", "Trò chơi", "Tải xuống"), arrayOf("Tiếng Anh", "Toán Lý"))
+    private val groupNames = arrayOf(arrayOf("Thời gian", "Tập trung", "Nhắc nhở"), arrayOf("Bản thân", "Tiền & ghi chú", "Trò chơi", "Tệp & máy"), arrayOf("Tiếng Anh", "Toán Lý"))
     private val lastPage = intArrayOf(0, 5, 7)
     private lateinit var subRow: LinearLayout
     private lateinit var hdrStatus: TextView
@@ -184,6 +184,23 @@ class MainActivity : Activity() {
 
     /* ---------- Cầu nối cho tab Bản thân ---------- */
     inner class Bridge2 {
+        @JavascriptInterface
+        fun profJson(): String = Store.p(applicationContext).getString("prof", "{}") ?: "{}"
+
+        @JavascriptInterface
+        fun setProf(j: String) {
+            try {
+                JSONObject(j)
+                Store.p(applicationContext).edit().putString("prof", j).apply()
+            } catch (e: Exception) {
+            }
+        }
+
+        @JavascriptInterface
+        fun openSettings() {
+            runOnUiThread { showTab(9) }
+        }
+
         @JavascriptInterface
         fun waterState(): String {
             val r = Health.load(applicationContext).firstOrNull { it.id == 0 } ?: return "{}"
@@ -696,10 +713,68 @@ class MainActivity : Activity() {
         else -> 6
     }
 
+    private fun meter(c: LinearLayout, label: String, value: String, pct: Int) {
+        c.addView(tv("$label: $value", 14f, false, ink).also { it.setPadding(0, dp(8), 0, dp(4)) })
+        val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        pb.max = 100
+        pb.progress = pct.coerceIn(0, 100)
+        pb.progressTintList = ColorStateList.valueOf(if (pct >= 85) Color.parseColor("#DC2626") else orange)
+        c.addView(pb, LinearLayout.LayoutParams(-1, dp(10)))
+    }
+
+    private fun deviceCard(ll: LinearLayout) {
+        val d = try { JSONObject(Bridge2().deviceJson()) } catch (e: Exception) { return }
+        val gb = 1073741824.0
+        val st = d.getLong("st")
+        val used = st - d.getLong("sf")
+        val sp = (used * 100 / st).toInt()
+        val rt = d.getLong("rt")
+        val rp = ((rt - d.getLong("ra")) * 100 / rt).toInt()
+        val bp = d.getInt("bp")
+        val ch = d.getBoolean("ch")
+        val bt = d.getDouble("bt")
+        val c = card()
+        c.addView(tv("Tình trạng máy", 16f, true))
+        meter(c, "Pin", "$bp% · " + (if (ch) "đang sạc" else "không sạc") + " · ${String.format("%.1f", bt)}°C · ${d.getString("bh")}", bp)
+        meter(c, "Bộ nhớ", String.format("%.1f / %.0f GB (%d%%)", used / gb, st / gb, sp), sp)
+        meter(c, "RAM đang dùng", "$rp%", rp)
+        c.addView(tv("${d.getInt("ac")} app đã cài", 12f, false, mut).also { it.setPadding(0, dp(8), 0, dp(4)) })
+        val tips = ArrayList<String>()
+        if (ch && bp >= 90) tips.add("Pin đã $bp%, hãy rút sạc. Giữ pin trong khoảng 20 đến 80% giúp pin bền hơn.")
+        if (!ch && bp <= 20) tips.add("Pin còn $bp%, nên sạc sớm.")
+        if (bt >= 40) tips.add("Máy đang nóng ${bt.toInt()}°C. Ngừng sạc hoặc chơi game, bỏ ốp ra, tránh nắng.")
+        if (sp >= 85) tips.add("Bộ nhớ đã đầy $sp%. Xoá video, ảnh trùng, tệp tải về và app ít dùng bên dưới.")
+        else if (sp >= 70) tips.add("Bộ nhớ dùng $sp%. Nên dọn bớt trước khi đầy.")
+        if (rp >= 85) tips.add("RAM đang bị dùng nhiều. Khởi động lại máy sẽ giúp mượt hơn.")
+        val un = d.optJSONArray("un")
+        if (un != null && un.length() > 0) {
+            val l = ArrayList<String>()
+            for (i in 0 until un.length()) l.add(un.getString(i))
+            tips.add("App chưa thấy bạn mở gần đây: ${l.joinToString(", ")}. Nếu không cần, hãy gỡ cho nhẹ máy.")
+        }
+        if (tips.isEmpty()) tips.add("Máy đang ở trạng thái tốt, chưa cần làm gì thêm.")
+        for (t in tips) c.addView(tv("• $t", 13f, false, ink).also { it.setPadding(0, dp(6), 0, 0) })
+        val row = LinearLayout(this)
+        row.setPadding(0, dp(10), 0, 0)
+        row.addView(btn("Bộ nhớ") { Bridge2().openSetting("storage") }, LinearLayout.LayoutParams(0, -2, 1f).also { it.rightMargin = dp(6) })
+        row.addView(btn("Pin") { Bridge2().openSetting("battery") }, LinearLayout.LayoutParams(0, -2, 1f).also { it.rightMargin = dp(6) })
+        row.addView(btn("App") { Bridge2().openSetting("apps") }, LinearLayout.LayoutParams(0, -2, 1f))
+        c.addView(row)
+        val sw = Switch(this)
+        sw.text = "Nhắc bảo vệ pin (sạc 80%, máy nóng)"
+        sw.textSize = 13f
+        sw.isChecked = Store.p(this).getBoolean("charge_alert", true)
+        sw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("charge_alert", v).apply() }
+        c.addView(sw)
+        ll.addView(c)
+    }
+
     private fun buildDown() {
         val ll = lDown
         ll.removeAllViews()
-        ll.addView(tv("Tải xuống", 22f, true).also { it.setPadding(0, dp(8), 0, dp(10)) })
+        ll.addView(tv("Tệp & máy", 22f, true).also { it.setPadding(0, dp(8), 0, dp(10)) })
+        deviceCard(ll)
+        ll.addView(tv("Tải xuống", 18f, true).also { it.setPadding(0, dp(14), 0, dp(8)) })
         if (!hasFiles()) {
             val c = card()
             c.addView(tv("Cần quyền truy cập tệp", 16f, true))
@@ -855,6 +930,15 @@ class MainActivity : Activity() {
         if (Ent.isEnt(this, a.pkg)) parts.add("giải trí")
         col.addView(tv(parts.joinToString(" · "), 12f, false, mut))
         r.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+        // Giới hạn thời gian đi kèm ngay trên từng app, bấm là đặt
+        val chip = tv(if (lim > 0) "⏱ ${lim}p" else "⏱ +", 13f, true, if (lim > 0) deep else mut)
+        chip.setPadding(dp(10), dp(6), dp(10), dp(6))
+        val cg = GradientDrawable()
+        cg.setColor(if (lim > 0) Color.parseColor("#FFEDD5") else Color.parseColor("#F3EEE9"))
+        cg.cornerRadius = dp(14).toFloat()
+        chip.background = cg
+        chip.setOnClickListener { edit(a) }
+        r.addView(chip)
         if (check) {
             val cb = CheckBox(this)
             cb.isChecked = Store.focusApps(this).contains(a.pkg)
@@ -1625,6 +1709,67 @@ class MainActivity : Activity() {
         ll.addView(lc)
     }
 
+    private fun profCard(ll: LinearLayout) {
+        val pr = try { JSONObject(Store.p(this).getString("prof", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+        val c = card()
+        c.addView(tv("Thông tin cá nhân", 16f, true))
+        c.addView(tv("Tau dùng để tính lời khuyên: calo, nước uống, mức vận động, giấc ngủ. Chỉ lưu trên máy bạn, không gửi đi đâu.", 12f, false, mut))
+        var sex = pr.optString("sex", "m")
+        val sexRow = LinearLayout(this)
+        sexRow.setPadding(0, dp(8), 0, 0)
+        val bm = Button(this)
+        val bf = Button(this)
+        fun paintSex() {
+            bm.text = (if (sex != "f") "✔ " else "") + "Nam"
+            bf.text = (if (sex == "f") "✔ " else "") + "Nữ"
+        }
+        paintSex()
+        bm.setOnClickListener { sex = "m"; paintSex() }
+        bf.setOnClickListener { sex = "f"; paintSex() }
+        sexRow.addView(bm, LinearLayout.LayoutParams(0, -2, 1f))
+        sexRow.addView(bf, LinearLayout.LayoutParams(0, -2, 1f))
+        c.addView(sexRow)
+        fun field(hint: String, v: Double): EditText {
+            val e = EditText(this)
+            e.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            e.hint = hint
+            if (v > 0) e.setText(if (v == Math.floor(v)) v.toInt().toString() else v.toString())
+            c.addView(e)
+            return e
+        }
+        val ea = field("Tuổi", pr.optDouble("age", 0.0))
+        val eh = field("Chiều cao (cm)", pr.optDouble("h", 0.0))
+        val ew = field("Cân nặng (kg)", pr.optDouble("w", 0.0))
+        val acts = doubleArrayOf(1.2, 1.375, 1.55, 1.725)
+        val actN = arrayOf("Ít vận động (ngồi nhiều)", "Nhẹ (1 đến 3 buổi mỗi tuần)", "Vừa (3 đến 5 buổi mỗi tuần)", "Nhiều (6 đến 7 buổi mỗi tuần)")
+        var ai = acts.indexOfFirst { Math.abs(it - pr.optDouble("act", 1.375)) < 0.01 }.let { if (it < 0) 1 else it }
+        val ab = btn("Vận động: ${actN[ai]}") { }
+        ab.setOnClickListener { ai = (ai + 1) % 4; ab.text = "Vận động: ${actN[ai]}" }
+        c.addView(ab)
+        val goals = arrayOf("lose", "keep", "gain")
+        val goalN = arrayOf("Giảm cân", "Giữ cân", "Tăng cân")
+        var gi = goals.indexOf(pr.optString("goal", "keep")).let { if (it < 0) 1 else it }
+        val gb = btn("Mục tiêu: ${goalN[gi]}") { }
+        gb.setOnClickListener { gi = (gi + 1) % 3; gb.text = "Mục tiêu: ${goalN[gi]}" }
+        c.addView(gb)
+        c.addView(btn("Lưu thông tin") {
+            val o = JSONObject()
+            o.put("sex", sex)
+            o.put("age", ea.text.toString().toDoubleOrNull() ?: 0.0)
+            o.put("h", eh.text.toString().toDoubleOrNull() ?: 0.0)
+            o.put("w", ew.text.toString().toDoubleOrNull() ?: 0.0)
+            o.put("act", acts[ai])
+            o.put("goal", goals[gi])
+            Store.p(this).edit().putString("prof", o.toString()).apply()
+            val hh = o.getDouble("h")
+            val ww = o.getDouble("w")
+            val bmiTxt = if (hh > 0 && ww > 0) String.format(" BMI %.1f.", ww / ((hh / 100) * (hh / 100))) else ""
+            Toast.makeText(this, "Đã lưu.$bmiTxt Lời khuyên ở tab Bản thân đã cập nhật.", Toast.LENGTH_LONG).show()
+            wellWeb.evaluateJavascript("try{draw()}catch(e){}", null)
+        })
+        ll.addView(c)
+    }
+
     private fun buildSettings() {
         val ll = lSet
         ll.removeAllViews()
@@ -1632,6 +1777,7 @@ class MainActivity : Activity() {
         val ttl = tv("Cài đặt", 22f, true)
         ttl.setPadding(0, dp(8), 0, dp(10))
         ll.addView(ttl)
+        profCard(ll)
         val st = card()
         val running = monitorOn()
         st.addView(
