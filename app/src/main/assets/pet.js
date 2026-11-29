@@ -68,7 +68,7 @@ x.save();x.translate(8,-40);x.rotate(-.9);ell(-14,0,18,9);x.fill();x.stroke();x.
 var eo=eating?Math.abs(Math.sin((now-eating.start)/110)):0;face(now,eo);x.restore()}
 
 function drawGirl(now){var br=Math.sin(now/(sleeping?900:620))*(sleeping?.02:.012),E=sleeping?'sleep':ex,bl=now<blinkUntil,lx=look[0],ly=look[1];
-var HR='#5CB8E6',HD='#3F95CC',HL='#A6DEF7',SK='#FFE3D3',SL='#E8B7A0',SW='#F4C451',SWL='#D4A23A',PN='#4A5A8C';
+var HR='#30385F',HD='#202744',HL='#6576A8',SK='#FFE3D3',SL='#E8B7A0',SW='#252B45',SWL='#424D78',PN='#252B45';
 x.save();x.translate(200,432+hop.p);x.rotate(rot.p);x.scale(sx.p-br*.5,sy.p+br);x.lineJoin='round';x.lineCap='round';
 // tóc sau
 x.fillStyle=HD;x.beginPath();x.moveTo(-122,-215);x.quadraticCurveTo(-125,-320,0,-318);x.quadraticCurveTo(125,-320,122,-215);x.lineTo(124,-140);x.quadraticCurveTo(122,-118,98,-120);x.lineTo(-98,-120);x.quadraticCurveTo(-122,-118,-124,-140);x.closePath();x.fill();
@@ -79,6 +79,9 @@ x.fillStyle=PN;x.beginPath();x.moveTo(-50,-60);x.lineTo(50,-60);x.lineTo(54,-34)
 // thân áo
 x.fillStyle=SW;x.strokeStyle=SWL;x.lineWidth=4;x.beginPath();x.moveTo(-48,-118);x.quadraticCurveTo(-56,-120,-56,-100);x.lineTo(-54,-56);x.quadraticCurveTo(0,-46,54,-56);x.lineTo(56,-100);x.quadraticCurveTo(56,-120,48,-118);x.quadraticCurveTo(0,-108,-48,-118);x.closePath();x.fill();x.stroke();
 x.strokeStyle=SWL;x.lineWidth=3;x.beginPath();x.moveTo(0,-110);x.lineTo(0,-60);x.stroke();
+// Cổ áo trắng và nơ xanh, lấy cảm hứng từ Akane chibi
+x.fillStyle='#F8F8FF';x.strokeStyle='#D6D9E8';x.lineWidth=2;x.beginPath();x.moveTo(-32,-116);x.lineTo(-8,-105);x.lineTo(-17,-82);x.lineTo(-38,-103);x.closePath();x.fill();x.stroke();x.beginPath();x.moveTo(32,-116);x.lineTo(8,-105);x.lineTo(17,-82);x.lineTo(38,-103);x.closePath();x.fill();x.stroke();
+x.fillStyle='#52679D';x.strokeStyle='#2F3C69';x.lineWidth=2;x.beginPath();x.moveTo(-7,-105);x.lineTo(-30,-115);x.lineTo(-25,-95);x.lineTo(-6,-100);x.closePath();x.fill();x.stroke();x.beginPath();x.moveTo(7,-105);x.lineTo(30,-115);x.lineTo(25,-95);x.lineTo(6,-100);x.closePath();x.fill();x.stroke();x.fillStyle='#8FA5D8';ell(0,-103,5,5);x.fill();
 // tay
 var wave=(ex=='happy'||stroking)?Math.sin(now/110)*.3:0;
 [-1,1].forEach(function(s){x.save();x.translate(s*54,-108);x.rotate(s*(.28+wave*s)+(eating?-s*1.1:0));x.fillStyle=SW;x.strokeStyle=SWL;x.lineWidth=4;x.beginPath();x.ellipse(s*8,22,15,30,0,0,7);x.fill();x.stroke();x.fillStyle=SK;x.strokeStyle=SL;x.lineWidth=3;ell(s*8,52,12,11);x.fill();x.stroke();x.restore()});
@@ -146,7 +149,7 @@ if(now>nextDec){nextDec=now+60000;D.s=Math.max(15,D.s-.8);D.j=Math.max(20,D.j-.5
 if(now>nextSave){nextSave=now+10000;sv()}
 bg();
 bar(14,22,D.s,'🍙');bar(150,22,D.j,'💗');
-drawChar(now);
+drawGirl(now);
 if(eating){var f=FOODS[eating.i],t=Math.min(1,(now-eating.start)/350),fx=eating.x+(200-eating.x)*t,fy=eating.y+(MY-eating.y)*t,shr=Math.max(.2,1-(now-eating.start)/1500);if(t<1||now-eating.start<1500){x.font=(44*shr)+'px serif';x.textAlign='center';x.textBaseline='middle';x.fillText(f[0],fx,fy)}}
 if(drag){x.font='48px serif';x.textAlign='center';x.textBaseline='middle';x.fillText(FOODS[drag.i][0],drag.x,drag.y-6)}
 if(stroking&&lp){x.save();x.translate(lp[0],lp[1]-24);x.rotate(Math.sin(Date.now()/110)*.2);x.font='54px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('✋',0,0);x.restore()}
