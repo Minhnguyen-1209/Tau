@@ -133,6 +133,9 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var gameWeb: WebView
     private lateinit var sDown: ScrollView
+    private lateinit var sSet: ScrollView
+    private lateinit var lSet: LinearLayout
+    private var prevTab = 0
     private lateinit var lDown: LinearLayout
     private var dlQuery = ""
     private var dlType = 0
@@ -517,6 +520,14 @@ class MainActivity : Activity() {
         hdrStatus = tv("", 12f, true, mut)
         hdrStatus.setOnClickListener { showTab(1) }
         top.addView(hdrStatus)
+        val gear = TextView(this)
+        gear.text = "⚙"
+        gear.textSize = 24f
+        gear.setTextColor(deep)
+        gear.gravity = Gravity.CENTER
+        gear.contentDescription = "Cài đặt"
+        gear.setOnClickListener { if (tab == 9) showTab(prevTab) else showTab(9) }
+        top.addView(gear, LinearLayout.LayoutParams(dp(44), dp(44)).also { it.leftMargin = dp(4) })
         col.addView(top, LinearLayout.LayoutParams(-1, -2))
         chrome.add(top)
 
@@ -541,11 +552,15 @@ class MainActivity : Activity() {
         val p4 = scrollPage()
         sDown = p4.first
         lDown = p4.second
+        val p5 = scrollPage()
+        sSet = p5.first
+        lSet = p5.second
         web = makeWeb()
         content.addView(sTime, FrameLayout.LayoutParams(-1, -1))
         content.addView(sFocus, FrameLayout.LayoutParams(-1, -1))
         content.addView(sHealth, FrameLayout.LayoutParams(-1, -1))
         content.addView(sDown, FrameLayout.LayoutParams(-1, -1))
+        content.addView(sSet, FrameLayout.LayoutParams(-1, -1))
         content.addView(web, FrameLayout.LayoutParams(-1, -1))
         gameWeb = makeGames()
         content.addView(gameWeb, FrameLayout.LayoutParams(-1, -1))
@@ -589,7 +604,7 @@ class MainActivity : Activity() {
         Thread {
             val had = Updater.available(applicationContext)
             Updater.check(applicationContext, false)
-            if (!had && Updater.available(applicationContext)) runOnUiThread { if (tab == 0 || tab == 1) refresh() }
+            if (!had && Updater.available(applicationContext)) runOnUiThread { if (tab == 0 || tab == 1 || tab == 9) refresh() }
         }.start()
     }
 
@@ -618,14 +633,16 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if ((tab == 3 || tab == 7) && web.canGoBack()) web.goBack() else if (tab != 0) showTab(0) else super.onBackPressed()
+        if ((tab == 3 || tab == 7) && web.canGoBack()) web.goBack() else if (tab == 9) showTab(prevTab) else if (tab != 0) showTab(0) else super.onBackPressed()
     }
 
     private fun showTab(i: Int) {
         if (i != 4 && chrome.isNotEmpty() && chrome[0].visibility == View.GONE) { GameBridge().fullscreen(false); gameWeb.evaluateJavascript("window.exitFs&&exitFs()", null) }
+        if (i == 9 && tab != 9) prevTab = tab
         tab = i
-        val g = if (i == 0 || i == 1 || i == 2) 0 else if (i == 7 || i == 6) 2 else 1
-        lastPage[g] = i
+        val g = if (i == 9) (if (prevTab == 0 || prevTab == 1 || prevTab == 2) 0 else if (prevTab == 7 || prevTab == 6) 2 else 1) else if (i == 0 || i == 1 || i == 2) 0 else if (i == 7 || i == 6) 2 else 1
+        if (i != 9) lastPage[g] = i
+        sSet.visibility = if (i == 9) View.VISIBLE else View.GONE
         sTime.visibility = if (i == 0) View.VISIBLE else View.GONE
         sFocus.visibility = if (i == 1) View.VISIBLE else View.GONE
         sHealth.visibility = if (i == 2) View.VISIBLE else View.GONE
@@ -641,7 +658,9 @@ class MainActivity : Activity() {
         sciWeb.visibility = if (i == 6) View.VISIBLE else View.GONE
         if (i == 5) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         subRow.removeAllViews()
-        for (k in groupPages[g].indices) {
+        if (i == 9) {
+            subRow.addView(seg("‹ Quay lại", false) { showTab(prevTab) }, LinearLayout.LayoutParams(-2, -2))
+        } else for (k in groupPages[g].indices) {
             val pg = groupPages[g][k]
             val b = seg(groupNames[g][k], pg == i) { showTab(pg) }
             val lp = LinearLayout.LayoutParams(0, -2, 1f)
@@ -649,8 +668,8 @@ class MainActivity : Activity() {
             subRow.addView(b, lp)
         }
         for (k in 0 until 3) {
-            navItems[k].setTextColor(if (k == g) deep else mut)
-            navItems[k].typeface = if (k == g) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            navItems[k].setTextColor(if (k == g && i != 9) deep else mut)
+            navItems[k].typeface = if (k == g && i != 9) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         }
         refresh()
     }
@@ -791,6 +810,7 @@ class MainActivity : Activity() {
             1 -> buildFocus()
             2 -> buildHealth()
             8 -> buildDown()
+            9 -> buildSettings()
         }
     }
 
@@ -1442,32 +1462,13 @@ class MainActivity : Activity() {
         ll.addView(head("Tập trung & giới hạn"))
         updateBanner(ll)
 
-        val st = card()
-        val running = monitorOn()
-        st.addView(
-            tv(
-                if (running) "● Bộ theo dõi đang chạy" else "● Bộ theo dõi chưa chạy",
-                15f, true, if (running) Color.parseColor("#15803D") else Color.RED
-            )
-        )
-        if (!running) {
-            st.addView(tv("Redmi hay tắt ngầm khi bạn vuốt tắt app hoặc bị hạn chế pin. Bấm khởi động, rồi làm các bước ở mục Giữ chạy luôn bên dưới.", 12f, false, mut))
-            st.addView(btn("Khởi động bộ theo dõi") {
-                MonitorService.start(this)
-                h.postDelayed({ buildFocus() }, 1500)
-            })
+        if (!monitorOn() || !Settings.canDrawOverlays(this) || !Usage.hasAccess(this)) {
+            val wc = card()
+            wc.addView(tv("● Tau chưa sẵn sàng chặn app", 15f, true, Color.RED))
+            wc.addView(tv("Bộ theo dõi chưa chạy hoặc thiếu quyền. Mở Cài đặt để khởi động và cấp quyền.", 12f, false, mut))
+            wc.addView(btn("Mở Cài đặt") { showTab(9) })
+            ll.addView(wc)
         }
-        if (!Settings.canDrawOverlays(this)) {
-            st.addView(tv("Chưa cấp quyền hiển thị trên app khác. Quyền này bắt buộc để hiện ô thời gian và màn hình chặn.", 12f, false, Color.RED))
-            st.addView(btn("Cấp quyền hiển thị trên app khác") {
-                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            })
-        }
-        if (!Usage.hasAccess(this)) st.addView(btn("Cấp quyền xem thời gian dùng") { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) })
-        if (running && Settings.canDrawOverlays(this) && Usage.hasAccess(this)) {
-            st.addView(tv("Quyền đã đủ. " + (Store.p(this).getString("pill_state", null) ?: ""), 12f, false, mut))
-        }
-        ll.addView(st)
 
         val tc = card()
         tc.addView(tv("Chế độ tập trung", 16f, true))
@@ -1527,13 +1528,6 @@ class MainActivity : Activity() {
         ll.addView(tc)
         updateFocusLabel()
 
-        val wf = foldCard(ll, "Cảnh báo dùng liên tục")
-        wf.addView(tv("Khi bạn dùng liên tục một app giải trí quá số phút này, Tau gửi thông báo và nhắc lại sau mỗi chừng đó phút.", 12f, false, mut))
-        val wmv = Store.warnMin(this)
-        wf.addView(btn(if (wmv > 0) "Cảnh báo sau: $wmv phút" else "Đang tắt, bấm để đặt") {
-            askNum("Cảnh báo sau bao nhiêu phút (0 = tắt)", "Số phút", wmv, 0, 240) { Store.p(this).edit().putInt("warn_min", it).apply(); buildFocus() }
-        })
-
         val hf = foldCard(ll, "Lịch sử và thống kê")
         run {
             val t0 = T.dayStart(System.currentTimeMillis())
@@ -1568,6 +1562,133 @@ class MainActivity : Activity() {
             if (lines.isEmpty()) hf.addView(tv("Chưa có phiên tập trung nào.", 12f, false, mut))
             for (l in lines) hf.addView(tv(l, 12f, false, mut))
         }
+
+        val bc = foldCard(ll, "Giờ đi ngủ")
+        val bsw = Switch(this)
+        bsw.text = "Giờ đi ngủ"
+        bsw.textSize = 16f
+        bsw.isChecked = Store.bedOn(this)
+        bsw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("bed_on", v).apply() }
+        bc.addView(bsw)
+        bc.addView(tv("Trong khoảng này các app giải trí bị khoá theo chu kỳ đếm ngược như bình thường, để bạn buông điện thoại đi ngủ.", 12f, false, mut))
+        bc.addView(btn("Bắt đầu: ${T.mm(Store.bedStart(this))}") {
+            val s0 = Store.bedStart(this)
+            TimePickerDialog(this, { _, hh, mm -> Store.p(this).edit().putInt("bed_s", hh * 60 + mm).apply(); buildFocus() }, s0 / 60, s0 % 60, true).show()
+        })
+        bc.addView(btn("Kết thúc: ${T.mm(Store.bedEnd(this))}") {
+            val e0 = Store.bedEnd(this)
+            TimePickerDialog(this, { _, hh, mm -> Store.p(this).edit().putInt("bed_e", hh * 60 + mm).apply(); buildFocus() }, e0 / 60, e0 % 60, true).show()
+        })
+
+        val gc = foldCard(ll, "Mục tiêu mỗi ngày")
+        gc.addView(tv("Đặt tổng số phút tối đa dùng điện thoại mỗi ngày. Vượt thì Tau báo, đạt liên tiếp nhiều ngày thì có chuỗi ở tab Thời gian.", 12f, false, mut))
+        val gm = Store.goalMin(this)
+        gc.addView(btn(if (gm > 0) "Mục tiêu: $gm phút" else "Đặt mục tiêu") {
+            askNum("Mục tiêu (phút mỗi ngày), 0 = tắt", "Số phút", gm, 0, 1440) { Store.p(this).edit().putInt("goal_min", it).apply(); buildFocus() }
+        })
+
+        val ec = foldCard(ll, "Hẹn giờ giải trí")
+        ec.addView(tv("Quỹ thời gian chung mỗi ngày cho các app trò chơi và giải trí. Dùng hết quỹ là các app này bị chặn.", 12f, false, mut))
+        val elim = Store.entLimit(this)
+        val el = tv("", 14f)
+        el.setPadding(0, dp(8), 0, dp(4))
+        ec.addView(el)
+        val ebar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        ebar.max = 100
+        ebar.progressTintList = ColorStateList.valueOf(orange)
+        ec.addView(ebar, LinearLayout.LayoutParams(-1, dp(10)))
+        if (elim <= 0) {
+            el.text = "Chưa đặt giới hạn · ${Ent.set(this).size} app đang tính là giải trí"
+        } else if (!Usage.hasAccess(this)) {
+            el.text = "Cần cấp quyền xem thời gian dùng ở tab Thời gian."
+        } else {
+            el.text = "Đang tính..."
+            Thread {
+                val now = System.currentTimeMillis()
+                val set = Ent.set(this)
+                var tot = 0L
+                for (s in Usage.sessions(this, T.dayStart(now), now)) if (set.contains(s.pkg)) tot += s.end - s.start
+                runOnUiThread {
+                    el.text = "Hôm nay: ${T.fmt(tot)} / ${elim}p · ${set.size} app"
+                    ebar.progress = Math.min(100L, tot / 60000L * 100L / elim).toInt()
+                }
+            }.start()
+        }
+        ec.addView(btn(if (elim > 0) "Giới hạn: $elim phút mỗi ngày" else "Đặt giới hạn mỗi ngày") { editEnt() })
+        ec.addView(btn("Chọn app giải trí") { pickEnt() })
+
+
+        val lc = card()
+        lc.addView(tv("App bị chặn khi tập trung", 16f, true))
+        lc.addView(tv("Tick để chặn. Chạm vào tên app để đặt giới hạn phút mỗi ngày.", 12f, false, mut))
+        for (a in apps) lc.addView(appRow(a, "", true))
+        ll.addView(lc)
+    }
+
+    private fun buildSettings() {
+        val ll = lSet
+        ll.removeAllViews()
+        ll.addView(head("Cài đặt"))
+        val ttl = tv("Cài đặt", 22f, true)
+        ttl.setPadding(0, dp(8), 0, dp(10))
+        ll.addView(ttl)
+        val st = card()
+        val running = monitorOn()
+        st.addView(
+            tv(
+                if (running) "● Bộ theo dõi đang chạy" else "● Bộ theo dõi chưa chạy",
+                15f, true, if (running) Color.parseColor("#15803D") else Color.RED
+            )
+        )
+        if (!running) {
+            st.addView(tv("Redmi hay tắt ngầm khi bạn vuốt tắt app hoặc bị hạn chế pin. Bấm khởi động, rồi làm các bước ở mục Giữ chạy luôn bên dưới.", 12f, false, mut))
+            st.addView(btn("Khởi động bộ theo dõi") {
+                MonitorService.start(this)
+                h.postDelayed({ buildSettings() }, 1500)
+            })
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            st.addView(tv("Chưa cấp quyền hiển thị trên app khác. Quyền này bắt buộc để hiện ô thời gian và màn hình chặn.", 12f, false, Color.RED))
+            st.addView(btn("Cấp quyền hiển thị trên app khác") {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            })
+        }
+        if (!Usage.hasAccess(this)) st.addView(btn("Cấp quyền xem thời gian dùng") { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) })
+        if (running && Settings.canDrawOverlays(this) && Usage.hasAccess(this)) {
+            st.addView(tv("Quyền đã đủ. " + (Store.p(this).getString("pill_state", null) ?: ""), 12f, false, mut))
+        }
+        ll.addView(st)
+
+        val wf = foldCard(ll, "Cảnh báo dùng liên tục")
+        wf.addView(tv("Khi bạn dùng liên tục một app giải trí quá số phút này, Tau gửi thông báo và nhắc lại sau mỗi chừng đó phút.", 12f, false, mut))
+        val wmv = Store.warnMin(this)
+        wf.addView(btn(if (wmv > 0) "Cảnh báo sau: $wmv phút" else "Đang tắt, bấm để đặt") {
+            askNum("Cảnh báo sau bao nhiêu phút (0 = tắt)", "Số phút", wmv, 0, 240) { Store.p(this).edit().putInt("warn_min", it).apply(); buildSettings() }
+        })
+
+        val lk = foldCard(ll, "Thời gian khoá app")
+        lk.addView(tv("Khi app bị chặn: màn hình chặn đếm ngược, hết đếm thì cho dùng, hết giờ dùng thì khoá lại. Âm thanh bị tắt trong lúc khoá.", 12f, false, mut))
+        lk.addView(btn("Chờ trước khi mở: ${MonitorService.fmtSec(Store.waitSec(this))}") {
+            askSec("Số giây chờ trước khi mở", Store.waitSec(this), 3, 600) { Store.setWaitSec(this, it); buildSettings() }
+        })
+        lk.addView(btn("Được dùng: ${MonitorService.fmtSec(Store.openSec(this))}") {
+            askSec("Số giây được dùng trước khi khoá lại", Store.openSec(this), 10, 3600) { Store.setOpenSec(this, it); buildSettings() }
+        })
+
+        val oc = foldCard(ll, "Đồng hồ nhỏ trên màn hình")
+        val osw = Switch(this)
+        osw.text = "Hiện đồng hồ nhỏ khi dùng app"
+        osw.textSize = 15f
+        osw.isChecked = Store.p(this).getBoolean("overlay_on", true)
+        osw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("overlay_on", v).apply() }
+        oc.addView(osw)
+        oc.addView(tv("Hiện số phút bạn đã dùng app đó hôm nay ở góc màn hình, kèm giới hạn nếu có.", 12f, false, mut))
+        val posNames = arrayOf("Trên phải", "Trên trái", "Dưới phải", "Dưới trái")
+        val pos = Store.p(this).getInt("overlay_pos", 0)
+        oc.addView(btn("Vị trí: ${posNames[pos]}") {
+            Store.p(this).edit().putInt("overlay_pos", (pos + 1) % 4).apply()
+            buildSettings()
+        })
 
         val dg = foldCard(ll, "Chẩn đoán")
         val slog = Store.p(this).getString("svc_log", null)
@@ -1615,90 +1736,6 @@ class MainActivity : Activity() {
             )
         })
 
-        val bc = foldCard(ll, "Giờ đi ngủ")
-        val bsw = Switch(this)
-        bsw.text = "Giờ đi ngủ"
-        bsw.textSize = 16f
-        bsw.isChecked = Store.bedOn(this)
-        bsw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("bed_on", v).apply() }
-        bc.addView(bsw)
-        bc.addView(tv("Trong khoảng này các app giải trí bị khoá theo chu kỳ đếm ngược như bình thường, để bạn buông điện thoại đi ngủ.", 12f, false, mut))
-        bc.addView(btn("Bắt đầu: ${T.mm(Store.bedStart(this))}") {
-            val s0 = Store.bedStart(this)
-            TimePickerDialog(this, { _, hh, mm -> Store.p(this).edit().putInt("bed_s", hh * 60 + mm).apply(); buildFocus() }, s0 / 60, s0 % 60, true).show()
-        })
-        bc.addView(btn("Kết thúc: ${T.mm(Store.bedEnd(this))}") {
-            val e0 = Store.bedEnd(this)
-            TimePickerDialog(this, { _, hh, mm -> Store.p(this).edit().putInt("bed_e", hh * 60 + mm).apply(); buildFocus() }, e0 / 60, e0 % 60, true).show()
-        })
-
-        val gc = foldCard(ll, "Mục tiêu mỗi ngày")
-        gc.addView(tv("Đặt tổng số phút tối đa dùng điện thoại mỗi ngày. Vượt thì Tau báo, đạt liên tiếp nhiều ngày thì có chuỗi ở tab Thời gian.", 12f, false, mut))
-        val gm = Store.goalMin(this)
-        gc.addView(btn(if (gm > 0) "Mục tiêu: $gm phút" else "Đặt mục tiêu") {
-            askNum("Mục tiêu (phút mỗi ngày), 0 = tắt", "Số phút", gm, 0, 1440) { Store.p(this).edit().putInt("goal_min", it).apply(); buildFocus() }
-        })
-
-        val lk = foldCard(ll, "Thời gian khoá app")
-        lk.addView(tv("Khi app bị chặn: màn hình chặn đếm ngược, hết đếm thì cho dùng, hết giờ dùng thì khoá lại. Âm thanh bị tắt trong lúc khoá.", 12f, false, mut))
-        lk.addView(btn("Chờ trước khi mở: ${MonitorService.fmtSec(Store.waitSec(this))}") {
-            askSec("Số giây chờ trước khi mở", Store.waitSec(this), 3, 600) { Store.setWaitSec(this, it); buildFocus() }
-        })
-        lk.addView(btn("Được dùng: ${MonitorService.fmtSec(Store.openSec(this))}") {
-            askSec("Số giây được dùng trước khi khoá lại", Store.openSec(this), 10, 3600) { Store.setOpenSec(this, it); buildFocus() }
-        })
-
-        val oc = foldCard(ll, "Đồng hồ nhỏ trên màn hình")
-        val osw = Switch(this)
-        osw.text = "Hiện đồng hồ nhỏ khi dùng app"
-        osw.textSize = 15f
-        osw.isChecked = Store.p(this).getBoolean("overlay_on", true)
-        osw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("overlay_on", v).apply() }
-        oc.addView(osw)
-        oc.addView(tv("Hiện số phút bạn đã dùng app đó hôm nay ở góc màn hình, kèm giới hạn nếu có.", 12f, false, mut))
-        val posNames = arrayOf("Trên phải", "Trên trái", "Dưới phải", "Dưới trái")
-        val pos = Store.p(this).getInt("overlay_pos", 0)
-        oc.addView(btn("Vị trí: ${posNames[pos]}") {
-            Store.p(this).edit().putInt("overlay_pos", (pos + 1) % 4).apply()
-            buildFocus()
-        })
-
-        val ec = foldCard(ll, "Hẹn giờ giải trí")
-        ec.addView(tv("Quỹ thời gian chung mỗi ngày cho các app trò chơi và giải trí. Dùng hết quỹ là các app này bị chặn.", 12f, false, mut))
-        val elim = Store.entLimit(this)
-        val el = tv("", 14f)
-        el.setPadding(0, dp(8), 0, dp(4))
-        ec.addView(el)
-        val ebar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
-        ebar.max = 100
-        ebar.progressTintList = ColorStateList.valueOf(orange)
-        ec.addView(ebar, LinearLayout.LayoutParams(-1, dp(10)))
-        if (elim <= 0) {
-            el.text = "Chưa đặt giới hạn · ${Ent.set(this).size} app đang tính là giải trí"
-        } else if (!Usage.hasAccess(this)) {
-            el.text = "Cần cấp quyền xem thời gian dùng ở tab Thời gian."
-        } else {
-            el.text = "Đang tính..."
-            Thread {
-                val now = System.currentTimeMillis()
-                val set = Ent.set(this)
-                var tot = 0L
-                for (s in Usage.sessions(this, T.dayStart(now), now)) if (set.contains(s.pkg)) tot += s.end - s.start
-                runOnUiThread {
-                    el.text = "Hôm nay: ${T.fmt(tot)} / ${elim}p · ${set.size} app"
-                    ebar.progress = Math.min(100L, tot / 60000L * 100L / elim).toInt()
-                }
-            }.start()
-        }
-        ec.addView(btn(if (elim > 0) "Giới hạn: $elim phút mỗi ngày" else "Đặt giới hạn mỗi ngày") { editEnt() })
-        ec.addView(btn("Chọn app giải trí") { pickEnt() })
-
-
-        val lc = card()
-        lc.addView(tv("App bị chặn khi tập trung", 16f, true))
-        lc.addView(tv("Tick để chặn. Chạm vào tên app để đặt giới hạn phút mỗi ngày.", 12f, false, mut))
-        for (a in apps) lc.addView(appRow(a, "", true))
-        ll.addView(lc)
     }
 
     private fun editEnt() {
