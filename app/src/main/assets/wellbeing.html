@@ -52,10 +52,10 @@ function avg(a){return a.length?a.reduce(function(s,x){return s+x},0)/a.length:0
 var WD=['CN','T2','T3','T4','T5','T6','T7'];
 var hasT=typeof TauApp!=='undefined';
 function nat(f){if(!hasT)return null;try{return JSON.parse(TauApp[f]())}catch(e){return null}}
-function tabs(){return '<h1>Bản thân</h1><div class="seg">'+['Cảm xúc','Thể thao','Báo cáo','Chăm máy','Calo'].map(function(n,i){return '<button class="'+(i==sub?'on':'')+'" onclick="go('+i+')">'+n+'</button>'}).join('')+'</div>'}
+function tabs(){return '<h1>Bản thân</h1><div class="seg">'+['Cảm xúc','Thể thao','Báo cáo','Chăm máy','Calo','Nước'].map(function(n,i){return '<button class="'+(i==sub?'on':'')+'" onclick="go('+i+')">'+n+'</button>'}).join('')+'</div>'}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function go(i){if(timer){clearInterval(timer);timer=null}sub=i;draw()}
-function draw(){A.innerHTML=tabs()+'<div id="v"></div>';[mood,sport,report,care,nutri][sub]()}
+function draw(){A.innerHTML=tabs()+'<div id="v"></div>';[mood,sport,report,care,nutri,water][sub]()}
 
 /* ---------- Cảm xúc ---------- */
 var FAC=[['v','Vui vẻ',false],['e','Năng lượng',false],['z','Căng thẳng (cao là căng)',true],['s','Ngủ ngon đêm qua',false]];
@@ -223,6 +223,18 @@ e.innerHTML=r.length?r.map(function(x){return '<div style="display:flex;justify-
 function addFood(i){var fd=ls('tau_food',{}),t=key(new Date());(fd[t]=fd[t]||[]).push({n:FOOD[i][0],k:FOOD[i][1]});sv('tau_food',fd);var q=NF.q;nutri();NF.q=q}
 function addCust(){var n=$('cn').value.trim(),k=+$('ck').value;if(!n||!(k>0))return;var fd=ls('tau_food',{}),t=key(new Date());(fd[t]=fd[t]||[]).push({n:n,k:k});sv('tau_food',fd);nutri()}
 function delFood(i){var fd=ls('tau_food',{}),t=key(new Date());(fd[t]||[]).splice(i,1);sv('tau_food',fd);nutri()}
+
+/* ---------- Nước uống ---------- */
+function waterGoal(){var p=ls('tau_prof',{});return p.w?Math.round(p.w*35/50)*50:2000}
+function water(){var wd=ls('tau_water',{}),t=key(new Date()),v=wd[t]||0,g=waterGoal(),pc=Math.min(100,Math.round(v*100/g)),rs={};try{if(window.TauApp&&TauApp.waterState)rs=JSON.parse(TauApp.waterState())}catch(e){}
+var h='<div class="card" style="text-align:center"><h3>Nước uống hôm nay</h3><div style="width:120px;height:160px;margin:10px auto;border:4px solid #60A5FA;border-radius:8px 8px 28px 28px;position:relative;overflow:hidden;background:#F0F7FF"><div style="position:absolute;left:0;right:0;bottom:0;height:'+pc+'%;background:linear-gradient(#93C5FD,#3B82F6);transition:height .5s"></div><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:22px;color:'+(pc>55?'#fff':'#1E40AF')+'">'+pc+'%</div></div><div class="big">'+v+' / '+g+' ml</div><div class="mut">Mục tiêu khoảng 35 ml mỗi kg cân nặng'+(ls('tau_prof',{}).w?'':' (chưa nhập cân nặng nên đang dùng 2000 ml; nhập ở tab Calo)')+'. Nhu cầu thực tế thay đổi theo thời tiết, vận động và sức khoẻ.</div><div style="margin-top:10px">'+[150,250,350,500].map(function(m){return '<button class="b" style="margin:3px" onclick="addWater('+m+')">+'+m+'</button>'}).join('')+'</div><div style="margin-top:6px"><button class="b g" onclick="addWater(-250)">Trừ 250 (bấm nhầm)</button></div></div>';
+h+='<div class="card"><h3>7 ngày gần đây</h3>';
+for(var i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var k=key(d),x=wd[k]||0,w=Math.min(100,Math.round(x*100/g));h+='<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><span style="width:44px" class="mut">'+(d.getDate()+'/'+(d.getMonth()+1))+'</span><div style="flex:1;height:10px;background:#E5EEFB;border-radius:6px;overflow:hidden"><div style="height:100%;width:'+w+'%;background:#3B82F6"></div></div><span style="width:56px;text-align:right" class="mut">'+x+'</span></div>'}
+h+='</div>';
+h+='<div class="card"><h3>Nhắc uống nước</h3>'+(window.TauApp&&TauApp.waterRemind?'<div class="mut">'+(rs.on?'Đang bật: cứ '+rs.interval+' phút nhắc một lần trong ngày (7h đến 22h).':'Đang tắt.')+'</div><div style="margin-top:8px">'+[60,90,120].map(function(m){return '<button class="b'+(rs.on&&rs.interval==m?'':' g')+'" style="margin:3px" onclick="setWater(true,'+m+')">Mỗi '+m+' phút</button>'}).join('')+'<button class="b g" style="margin:3px" onclick="setWater(false,90)">Tắt</button></div>':'<div class="mut">Chỉ dùng được trong app Tau.</div>')+'</div>';
+$('v').innerHTML=h}
+function addWater(m){var wd=ls('tau_water',{}),t=key(new Date());wd[t]=Math.max(0,(wd[t]||0)+m);sv('tau_water',wd);if(m>0){beep(520,80)}water()}
+function setWater(on,m){try{TauApp.waterRemind(on,m)}catch(e){}water()}
 
 /* ---------- Báo cáo tuần ---------- */
 function report(){$('v').innerHTML='<div class="card"><div class="mut">Đang tính báo cáo...</div></div>';setTimeout(function(){wk=nat('weekJson');var v=$('v');if(!v)return;if(!wk){v.innerHTML='<div class="card"><div class="mut">Chưa đọc được dữ liệu. Hãy mở trong app Tau và cấp quyền xem thời gian dùng.</div></div>';return}v.innerHTML=repHtml()},50)}

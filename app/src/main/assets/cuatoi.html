@@ -102,15 +102,23 @@ summary{font-weight:500;cursor:pointer}
 </section>
 
 <section id="tab-note" hidden>
-  <h1>Ghi chú &amp; nhắc việc</h1>
+  <h1>Ghi chú &amp; mục tiêu</h1>
+  <div class="card stack"><b>Mục tiêu hôm nay</b><div class="mut" id="dg-sum"></div><div class="bar"><i id="dg-bar" style="width:0"></i></div>
+    <div id="dg-list"></div>
+    <div class="row"><input id="dg-in" placeholder="Mục tiêu hôm nay (ví dụ: học 20 từ vựng)"><button id="dg-add">Thêm</button></div>
+    <button class="ghost" id="dg-y">Lấy việc chưa xong của hôm qua</button></div>
+  <h2>Ghi chú và việc cần làm</h2>
   <div class="card stack">
     <input id="n-title" placeholder="Tiêu đề">
     <textarea id="n-body" placeholder="Nội dung (không bắt buộc)"></textarea>
-    <div class="row"><input id="n-when" type="datetime-local" aria-label="Giờ nhắc"><button id="n-add">Thêm</button></div>
-    <div class="mut">Để trống giờ nhắc nếu chỉ là ghi chú.</div>
+    <textarea id="n-subs" placeholder="Việc con, mỗi dòng một việc (không bắt buộc)" style="min-height:56px"></textarea>
+    <div class="row"><select id="n-cat"><option>Việc</option><option>Học tập</option><option>Cá nhân</option><option>Sức khoẻ</option><option>Mua sắm</option></select><input id="n-when" type="datetime-local" aria-label="Hạn hoặc giờ nhắc"><button id="n-add">Thêm</button></div>
+    <div class="mut">Chọn giờ để đặt hạn và nhận nhắc việc. Để trống nếu chỉ là ghi chú.</div>
     <button class="ghost" id="n-perm">Bật thông báo (khi đang mở app)</button>
   </div>
-  <h2>Danh sách</h2>
+  <input id="n-q" placeholder="Tìm ghi chú" style="margin-top:10px">
+  <div class="chips" id="n-fl" style="margin:8px 0"></div>
+<h2>Danh sách</h2>
   <div class="card" id="n-list"></div>
   <h2>Sao lưu</h2>
   <div class="card stack"><div class="mut">Sao chép dữ liệu để lưu lại, hoặc dán vào để khôi phục khi đổi máy.</div>
@@ -132,7 +140,7 @@ summary{font-weight:500;cursor:pointer}
   <div id="p-word" hidden>
     <div class="card stack">
       <textarea id="w-in" placeholder="Mỗi dòng một từ, tiếng Anh hoặc tiếng Việt đều được. Ví dụ:&#10;reluctant&#10;sự kiên nhẫn&#10;apple | quả táo (tự nhập, không cần AI)"></textarea>
-      <div class="row"><button id="w-add" style="flex:1">Thêm &amp; tự điền</button><button class="ghost" id="w-rel" style="flex:1">Gợi ý từ liên quan</button></div>
+      <div class="row"><button id="w-add" style="flex:1">Tra &amp; thêm từ</button></div>
       <div class="mut" id="w-msg"></div>
     </div>
     <div class="card" id="w-sug" style="margin-top:10px" hidden></div>
@@ -140,16 +148,7 @@ summary{font-weight:500;cursor:pointer}
     <div class="card" id="w-list"></div>
   </div>
 
-  <div id="p-gram" hidden>
-    <div class="card stack">
-      <input id="g-q" placeholder="Hỏi ngữ pháp, ví dụ: khi nào dùng present perfect?">
-      <button id="g-ask">Giải thích</button>
-      <div class="pre" id="g-out"></div>
-      <button class="ghost" id="g-save" hidden>Lưu vào sổ ngữ pháp</button>
-    </div>
-    <h2>Sổ ngữ pháp</h2>
-    <div class="card" id="g-list"></div>
-  </div>
+  <div id="p-gram" hidden></div>
 </section>
 </main>
 
@@ -272,32 +271,56 @@ window.setMode=function(m){var nb=document.querySelectorAll("nav button"),eng=m=
 /* notes + reminders */
 var editId=null;
 function renderNotes(){
-  var now=Date.now();
-  var l=S.notes.slice().sort(function(a,b){
+  var now=Date.now(),q=nrm($("n-q").value||""),f=NF_;
+  var l=S.notes.filter(function(n){
+    if(q&&nrm(n.t+" "+(n.b||"")+" "+(n.c||"")+" "+(n.st||[]).map(function(x){return x.t}).join(" ")).indexOf(q)<0)return false;
+    if(f==="open")return !n.done;if(f==="od")return !n.done&&n.w&&n.w<now;if(f==="today"){var d=new Date(),a=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();return !n.done&&n.w&&n.w>=a&&n.w<a+864e5}return true}).sort(function(a,b){
     var ra=a.w&&!a.done?0:(a.done?2:1),rb=b.w&&!b.done?0:(b.done?2:1);
     return ra-rb||(ra===0?a.w-b.w:b.id-a.id)});
+  $("n-fl").innerHTML=[["all","Tất cả"],["open","Chưa xong"],["today","Hôm nay"],["od","Quá hạn"]].map(function(x){return '<button class="ghost" data-nf="'+x[0]+'" aria-pressed="'+(NF_===x[0])+'">'+x[1]+'</button>'}).join("");
   $("n-list").innerHTML=l.length?l.map(function(n){
-    var od=!n.done&&n.w&&n.w<now;
+    var od=!n.done&&n.w&&n.w<now,st=n.st||[],dn=st.filter(function(x){return x.d}).length,pc=st.length?Math.round(dn*100/st.length):(n.done?100:0);
     var w=n.w?new Date(n.w).toLocaleString("vi-VN",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
-    return '<div class="item" style="align-items:flex-start">'+(n.w?'<input type="checkbox" style="width:22px;height:22px;margin-top:2px" data-id="'+n.id+'" '+(n.done?"checked":"")+' aria-label="Hoàn thành">':'')+
-    '<div class="t" style="'+(n.done?"text-decoration:line-through;opacity:.55":"")+'"><b>'+esc(n.t)+'</b>'+(n.b?'<div class="pre">'+esc(n.b)+'</div>':'')+(w?'<div class="mut'+(od?' od':'')+'">'+(od?"Quá hạn · ":"Nhắc lúc ")+w+'</div>':'')+'</div>'+
-    '<button class="x" data-edit="'+n.id+'" aria-label="Sửa">Sửa</button><button class="x" data-del="'+n.id+'" aria-label="Xoá">×</button></div>'}).join(""):'<div class="mut">Chưa có ghi chú nào. Thêm cái đầu tiên ở trên.</div>';
+    return '<div class="item" style="align-items:flex-start"><input type="checkbox" style="width:22px;height:22px;margin-top:2px" data-id="'+n.id+'" '+(n.done?"checked":"")+' aria-label="Hoàn thành">'+
+    '<div class="t" style="'+(n.done?"opacity:.6":"")+'"><b style="'+(n.done?"text-decoration:line-through":"")+'">'+esc(n.t)+'</b> '+(n.c?'<span class="mut">· '+esc(n.c)+'</span>':'')+(n.b?'<div class="pre">'+esc(n.b)+'</div>':'')+
+    (st.length?'<div class="bar" style="margin:6px 0"><i style="width:'+pc+'%"></i></div>'+st.map(function(x,i){return '<label style="display:flex;gap:8px;align-items:center;padding:3px 0;'+(x.d?'opacity:.55;text-decoration:line-through':'')+'"><input type="checkbox" style="width:18px;height:18px" data-sub="'+n.id+':'+i+'" '+(x.d?"checked":"")+'>'+esc(x.t)+'</label>'}).join("")+'<div class="mut">Tiến độ '+dn+'/'+st.length+' ('+pc+'%)</div>':'')+
+    (w?'<div class="mut'+(od?' od':'')+'">'+(od?"Quá hạn · ":"Hạn/nhắc lúc ")+w+'</div>':'')+(n.fm?'<div class="mut">Đã tập trung cho việc này: '+n.fm+' phút</div>':'')+
+    (!n.done?'<div style="margin-top:6px"><button class="ghost" data-foc="'+n.id+'">🎯 Tập trung 25 phút</button></div>':'')+'</div>'+
+    '<button class="x" data-edit="'+n.id+'" aria-label="Sửa">Sửa</button><button class="x" data-del="'+n.id+'" aria-label="Xoá">×</button></div>'}).join(""):'<div class="mut">Không có ghi chú phù hợp. Thêm cái đầu tiên ở trên.</div>';
+  renderGoals();
 }
+var NF_="all";
 function tl(ms){var d=new Date(ms-new Date(ms).getTimezoneOffset()*60000);return d.toISOString().slice(0,16)}
 $("n-add").onclick=function(){
   var x=$("n-title").value.trim();if(!x){$("n-title").focus();return}
-  var w=$("n-when").value?new Date($("n-when").value).getTime():null;
-  if(editId){S.notes.forEach(function(n){if(n.id===editId){n.t=x;n.b=$("n-body").value;n.w=w;n.notified=false}});editId=null;$("n-add").textContent="Thêm"}
-  else S.notes.push({id:Date.now(),t:x,b:$("n-body").value,w:w,done:false,notified:false});
-  $("n-title").value="";$("n-body").value="";$("n-when").value="";save();renderNotes();syncAll();
+  var w=$("n-when").value?new Date($("n-when").value).getTime():null,subs=$("n-subs").value.split("\n").map(function(s){return s.trim()}).filter(Boolean),c=$("n-cat").value;
+  if(editId){S.notes.forEach(function(n){if(n.id===editId){var old={};(n.st||[]).forEach(function(s){old[s.t]=s.d});n.t=x;n.b=$("n-body").value;n.w=w;n.c=c;n.st=subs.map(function(t){return{t:t,d:!!old[t]}});n.notified=false;if(n.st.length)n.done=n.st.every(function(s){return s.d})}});editId=null;$("n-add").textContent="Thêm"}
+  else S.notes.push({id:Date.now(),t:x,b:$("n-body").value,w:w,c:c,st:subs.map(function(t){return{t:t,d:false}}),done:false,notified:false,fm:0});
+  $("n-title").value="";$("n-body").value="";$("n-when").value="";$("n-subs").value="";save();renderNotes();syncAll();
 };
+$("n-q").oninput=renderNotes;
+$("n-fl").onclick=function(ev){var f=ev.target.dataset.nf;if(f){NF_=f;renderNotes()}};
 $("n-list").onclick=function(ev){
-  var el=ev.target,id=el.dataset.id||el.dataset.del||el.dataset.edit;if(!id)return;
-  if(el.dataset.del){S.notes=S.notes.filter(function(n){return String(n.id)!==id})}
-  else if(el.dataset.edit){S.notes.forEach(function(n){if(String(n.id)===id){editId=n.id;$("n-title").value=n.t;$("n-body").value=n.b||"";$("n-when").value=n.w?tl(n.w):"";$("n-add").textContent="Lưu";$("n-title").focus();window.scrollTo(0,0)}});return}
-  else{S.notes.forEach(function(n){if(String(n.id)===id)n.done=el.checked})}
+  var el=ev.target,d=el.dataset;
+  if(d.del){S.notes=S.notes.filter(function(n){return String(n.id)!==d.del})}
+  else if(d.edit){S.notes.forEach(function(n){if(String(n.id)===d.edit){editId=n.id;$("n-title").value=n.t;$("n-body").value=n.b||"";$("n-when").value=n.w?tl(n.w):"";$("n-cat").value=n.c||"Việc";$("n-subs").value=(n.st||[]).map(function(s){return s.t}).join("\n");$("n-add").textContent="Lưu";$("n-title").focus();window.scrollTo(0,0)}});return}
+  else if(d.sub){var p=d.sub.split(":");S.notes.forEach(function(n){if(String(n.id)===p[0]){n.st[+p[1]].d=el.checked;n.done=n.st.every(function(s){return s.d})}})}
+  else if(d.foc){var nn=S.notes.filter(function(n){return String(n.id)===d.foc})[0];var r="";try{if(window.TauApp&&TauApp.startFocus)r=TauApp.startFocus(25)}catch(e){}
+    if(r==="ok"){nn.fm=(nn.fm||0)+25;save();renderNotes();$("banner").innerHTML='<div class="banner" style="background:var(--accbg);color:var(--acc)">Đã bật chế độ tập trung 25 phút cho: '+esc(nn.t)+'</div>';return}
+    $("banner").innerHTML='<div class="banner">'+esc(r&&r!=="ok"?r:"Mở tab Tập trung của Tau để bật chế độ tập trung.")+'</div>';return}
+  else if(d.id){S.notes.forEach(function(n){if(String(n.id)===d.id){n.done=el.checked;(n.st||[]).forEach(function(s){s.d=el.checked})}})}
+  else return;
   save();renderNotes();syncAll();
 };
+/* mục tiêu hôm nay */
+S.dg=S.dg||{};
+function renderGoals(){var k=day(),L=S.dg[k]||[],dn=L.filter(function(g){return g.d}).length;
+  $("dg-sum").textContent=L.length?"Hôm nay: "+dn+"/"+L.length+" ("+Math.round(dn*100/L.length)+"%)":"Chưa đặt mục tiêu cho hôm nay.";
+  $("dg-bar").style.width=(L.length?dn*100/L.length:0)+"%";
+  $("dg-list").innerHTML=L.map(function(g,i){return '<div class="item"><input type="checkbox" style="width:22px;height:22px" data-g="'+i+'" '+(g.d?"checked":"")+'><div class="t" style="'+(g.d?"text-decoration:line-through;opacity:.55":"")+'">'+esc(g.t)+'</div><button class="x" data-gd="'+i+'" aria-label="Xoá">×</button></div>'}).join("")}
+$("dg-add").onclick=function(){var t=$("dg-in").value.trim();if(!t){$("dg-in").focus();return}var k=day();(S.dg[k]=S.dg[k]||[]).push({t:t,d:false});$("dg-in").value="";save();renderGoals()};
+$("dg-y").onclick=function(){var y=new Date();y.setDate(y.getDate()-1);var yk=day(y),k=day(),L=(S.dg[yk]||[]).filter(function(g){return !g.d});S.dg[k]=S.dg[k]||[];L.forEach(function(g){if(!S.dg[k].some(function(x){return x.t===g.t}))S.dg[k].push({t:g.t,d:false})});save();renderGoals()};
+$("dg-list").onclick=function(ev){var d=ev.target.dataset,k=day();if(d.g!==undefined){S.dg[k][+d.g].d=ev.target.checked}else if(d.gd!==undefined){S.dg[k].splice(+d.gd,1)}else return;save();renderGoals()};
 $("n-perm").onclick=function(){if("Notification" in window){Notification.requestPermission().then(function(p){$("n-perm").textContent=p==="granted"?"Đã bật thông báo":"Thông báo bị tắt trong trình duyệt"})}else{$("n-perm").textContent="Trình duyệt này không hỗ trợ thông báo"}};
 function checkDue(){
   var now=Date.now(),due=[];
@@ -335,31 +358,33 @@ $("w-add").onclick=function(){
   var lines=$("w-in").value.split("\n").map(function(s){return s.trim()}).filter(Boolean);
   if(!lines.length){$("w-in").focus();return}
   var man=[],auto=[];
-  lines.forEach(function(l){var i=l.indexOf("|");if(i>0)man.push({en:l.slice(0,i),vi:l.slice(i+1).trim()});else auto.push(l)});
+  lines.forEach(function(l){var i=l.indexOf("|");if(i>0)man.push({en:l.slice(0,i).trim(),vi:l.slice(i+1).trim()});else auto.push(l)});
   var n=addWords(man),msg=$("w-msg");
   if(!auto.length){msg.textContent="Đã thêm "+n+" từ.";$("w-in").value="";wlist();return}
-  msg.textContent="Đang tự điền nghĩa…";
-  ask("Bạn là từ điển Anh–Việt. Với mỗi mục sau (là từ hoặc cụm từ tiếng Anh hoặc tiếng Việt), hãy điền đủ thông tin."+FMT+"\nCác mục:\n"+auto.join("\n"))
-  .then(function(t){n+=addWords(pj(t));msg.textContent="Đã thêm "+n+" từ.";$("w-in").value="";wlist()})
-  .catch(function(e){aiErr(e,msg)});
+  if(navigator.onLine===false){msg.textContent="Đang không có mạng nên chưa tự tra được. Bạn nhập dạng: từ | nghĩa.";return}
+  msg.textContent="Đang tra "+auto.length+" từ…";$("w-in").value="";
+  var chain=Promise.resolve();
+  auto.forEach(function(t){chain=chain.then(function(){return lookup(t).then(function(r){r.sel=0;REV.push(r)}).catch(function(){REV.push({err:1,src:t,en:VI_RE.test(t)?"":t,vi:VI_RE.test(t)?t:""})})})});
+  chain.then(function(){msg.textContent=(n?"Đã thêm "+n+" từ nhập tay. ":"")+"Kiểm tra kết quả tra bên dưới.";revR()});
 };
-var sug=[];
-$("w-rel").onclick=function(){
-  var msg=$("w-msg"),base=$("w-in").value.trim()||S.words.slice(-5).map(function(w){return w.en}).join(", ");
-  if(!base){msg.textContent="Nhập một từ hoặc chủ đề ở ô trên trước, hoặc thêm vài từ rồi bấm lại.";return}
-  msg.textContent="Đang tìm từ liên quan…";
-  var have=S.words.map(function(w){return w.en}).join(", ");
-  ask("Gợi ý 8 từ vựng tiếng Anh hữu ích, hay gặp, liên quan đến: "+base+". Không lặp lại các từ đã có: "+have+"."+FMT)
-  .then(function(t){sug=pj(t);msg.textContent="";sugR()}).catch(function(e){aiErr(e,msg)});
-};
-function sugR(){
-  var el=$("w-sug");el.hidden=!sug.length;
-  el.innerHTML=sug.length?sug.map(function(w,i){return '<div class="item"><div class="t"><b>'+esc(w.en)+'</b> · '+esc(w.vi)+'<div class="mut">'+esc(w.ex)+'</div></div><button class="ghost" data-i="'+i+'">Thêm</button></div>'}).join("")+'<button style="margin-top:10px;width:100%" id="w-all">Thêm tất cả</button>':"";
-}
-$("w-sug").onclick=function(ev){
-  if(ev.target.id==="w-all"){addWords(sug);sug=[];sugR();wlist();return}
-  var i=ev.target.dataset.i;if(i!=null){addWords([sug[+i]]);sug.splice(+i,1);sugR();wlist()}
-};
+/* English: tự tra từ (cần mạng) */
+var VI_RE=/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+function jget(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}
+function mm(q,pair){return jget("https://api.mymemory.translated.net/get?q="+encodeURIComponent(q)+"&langpair="+pair).then(function(j){
+  var c=[],add=function(t){t=(t||"").trim();if(t&&c.map(function(x){return x.toLowerCase()}).indexOf(t.toLowerCase())<0)c.push(t)};
+  add(j.responseData&&j.responseData.translatedText);(j.matches||[]).slice(0,8).forEach(function(m){if(m.quality===undefined||+m.quality>=60)add(m.translation)});return c.slice(0,5)})}
+function dic(w){return jget("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(w)).then(function(j){var e=j[0]||{},ipa=e.phonetic||"";(e.phonetics||[]).forEach(function(p){if(!ipa&&p.text)ipa=p.text});var ex="";(e.meanings||[]).forEach(function(m){(m.definitions||[]).forEach(function(d){if(!ex&&d.example)ex=d.example})});return{ipa:ipa,ex:ex}}).catch(function(){return{ipa:"",ex:""}})}
+function lookup(term){var vi=VI_RE.test(term);
+  if(vi)return mm(term,"vi|en").then(function(c){if(!c.length)throw new Error("none");var en=c[0].toLowerCase();return dic(en).then(function(d){return{vi:term,cands:c.map(function(x){return x.toLowerCase()}),en:en,ipa:d.ipa,ex:d.ex,mode:"vi"}})});
+  return mm(term,"en|vi").then(function(c){if(!c.length)throw new Error("none");return dic(term).then(function(d){return{en:term,cands:c,vi:c[0],ipa:d.ipa,ex:d.ex,mode:"en"}})})}
+var REV=[];
+function revR(){var el=$("w-sug");el.hidden=!REV.length;
+  el.innerHTML=REV.length?'<b>Kiểm tra rồi bấm Lưu</b><div class="mut">Tự điền từ từ điển trực tuyến, có thể chưa chính xác. Bạn sửa được mọi ô trước khi lưu.</div>'+REV.map(function(r,i){return '<div class="card stack" style="margin-top:8px">'+(r.err?'<div class="od">Không tra được "'+esc(r.src)+'". Hãy tự nhập nghĩa.</div>':(r.cands&&r.cands.length>1?'<div class="mut">Có nhiều nghĩa, chọn nghĩa đúng ý bạn:</div><select data-pick="'+i+'">'+r.cands.map(function(c,k){return '<option value="'+k+'"'+(k===r.sel?' selected':'')+'>'+esc(c)+'</option>'}).join("")+'</select>':''))+
+  '<input data-f="en" data-i="'+i+'" value="'+esc(r.en||"")+'" placeholder="Tiếng Anh"><input data-f="vi" data-i="'+i+'" value="'+esc(r.vi||"")+'" placeholder="Tiếng Việt"><input data-f="ipa" data-i="'+i+'" value="'+esc(r.ipa||"")+'" placeholder="Phiên âm IPA"><input data-f="ex" data-i="'+i+'" value="'+esc(r.ex||"")+'" placeholder="Câu ví dụ"><div class="row"><button data-save="'+i+'" style="flex:1">Lưu</button><button class="ghost" data-skip="'+i+'" style="flex:1">Bỏ</button></div></div>'}).join(""):""}
+$("w-sug").onclick=function(ev){var d=ev.target.dataset;if(d.save!==undefined){var r=REV[+d.save];if(!r.en||!r.vi){$("w-msg").textContent="Cần có cả tiếng Anh và tiếng Việt.";return}addWords([{en:r.en,vi:r.vi,ipa:r.ipa,ex:r.ex}]);REV.splice(+d.save,1);revR();wlist()}else if(d.skip!==undefined){REV.splice(+d.skip,1);revR()}};
+$("w-sug").oninput=function(ev){var d=ev.target.dataset;if(d.f){REV[+d.i][d.f]=ev.target.value}};
+$("w-sug").onchange=function(ev){var d=ev.target.dataset;if(d.pick!==undefined){var r=REV[+d.pick],k=+ev.target.value;r.sel=k;if(r.mode==="vi"){r.en=r.cands[k];dic(r.en).then(function(x){r.ipa=x.ipa;r.ex=x.ex;revR()})}else{r.vi=r.cands[k]}revR()}};
+
 function wlist(){
   $("w-n").textContent=S.words.length;
   $("w-list").innerHTML=S.words.length?S.words.slice().reverse().map(function(w){return '<div class="item"><div class="t"><b>'+esc(w.en)+'</b> '+(w.ipa?'<span class="mut">'+esc(w.ipa)+'</span>':'')+'<div>'+esc(w.vi)+'</div></div><button class="x" data-id="'+w.id+'" aria-label="Xoá">×</button></div>'}).join(""):'<div class="mut">Kho từ đang trống. Nhập từ ở trên để bắt đầu.</div>';
@@ -389,31 +414,82 @@ $("c-card").onkeydown=function(e){if(e.key==="Enter"||e.key===" "){e.preventDefa
 $("c-yes").onclick=function(){if(!cur)return;cur.box=Math.min(cur.box+1,GAP.length);cur.due=Date.now()+GAP[cur.box-1]*864e5;save();study()};
 $("c-no").onclick=function(){if(!cur)return;cur.box=0;cur.due=Date.now();save();study()};
 
-/* English: grammar */
-var G=[
-["Hiện tại đơn (Present Simple)","Dùng cho thói quen, sự thật hiển nhiên.\nCông thức: S + V(s/es) · phủ định: do/does not + V · nghi vấn: Do/Does + S + V?\nVí dụ: She drinks coffee every morning. (Cô ấy uống cà phê mỗi sáng.)"],
-["Hiện tại tiếp diễn (Present Continuous)","Dùng cho việc đang diễn ra hoặc kế hoạch gần.\nCông thức: S + am/is/are + V-ing\nVí dụ: I am studying English now. (Tôi đang học tiếng Anh.)"],
-["Quá khứ đơn (Past Simple)","Dùng cho hành động đã xong ở quá khứ.\nCông thức: S + V2/V-ed · phủ định: did not + V · nghi vấn: Did + S + V?\nVí dụ: We visited Hoi An last year. (Năm ngoái chúng tôi đã thăm Hội An.)"],
-["Hiện tại hoàn thành (Present Perfect)","Dùng cho việc đã xảy ra và còn liên quan đến hiện tại, hoặc kinh nghiệm.\nCông thức: S + have/has + V3\nVí dụ: I have lived here for three years. (Tôi đã sống ở đây ba năm.)"],
-["Tương lai: will và be going to","will: quyết định ngay lúc nói, dự đoán. be going to: dự định có từ trước.\nVí dụ: I will help you. · I am going to learn guitar this year."],
-["Câu điều kiện loại 1 và 2","Loại 1 (có thể xảy ra): If + hiện tại đơn, will + V. Ví dụ: If it rains, I will stay home.\nLoại 2 (không có thật ở hiện tại): If + quá khứ đơn, would + V. Ví dụ: If I had more time, I would travel more."],
-["Câu bị động (Passive Voice)","Nhấn mạnh đối tượng chịu tác động.\nCông thức: S + be + V3 (+ by …)\nVí dụ: The report was finished yesterday. (Báo cáo đã được hoàn thành hôm qua.)"],
-["Mạo từ a / an / the","a + phụ âm, an + nguyên âm (âm đọc), the cho vật đã xác định hoặc duy nhất.\nVí dụ: an apple, a book, the sun, Please close the door."]
+var GT=[
+{id:"ps",t:"Hiện tại đơn (Present Simple)",lv:"A1",f:"Khẳng định: S + V(s/es)\nPhủ định: S + do/does not + V\nNghi vấn: Do/Does + S + V?",u:"Thói quen, sự thật hiển nhiên, lịch trình cố định.\nDấu hiệu: always, usually, often, every day, never.\nNgôi he/she/it thêm s/es vào động từ.",ex:[["She drinks coffee every morning.","Cô ấy uống cà phê mỗi sáng."],["The sun rises in the east.","Mặt trời mọc ở hướng đông."],["Do you play football on Sundays?","Bạn có chơi bóng đá vào Chủ nhật không?"]],mi:[["He go to school by bike.","He goes to school by bike.","Ngôi he/she/it phải thêm s/es."],["She doesn't likes tea.","She doesn't like tea.","Sau does/doesn't động từ về nguyên mẫu."]],
+q:[{k:"mc",q:"My brother ___ football every weekend.",o:["play","plays","playing","is play"],a:1,e:"Chủ ngữ số ít (he) nên động từ thêm s."},{k:"mc",q:"They ___ TV in the morning.",o:["doesn't watch","don't watch","not watch","aren't watch"],a:1,e:"They đi với don't + V nguyên mẫu."},{k:"fill",q:"The train ___ (leave) at 7 a.m. every day.",a:["leaves"],e:"Lịch trình dùng hiện tại đơn, chủ ngữ số ít thêm s."},{k:"fill",q:"___ she speak English? (Do/Does)",a:["does"],e:"She đi với Does."},{k:"fix",q:"She don't like spicy food.",a:["She doesn't like spicy food."],e:"She đi với doesn't."},{k:"order",w:["He","usually","walks","to","work"],a:"He usually walks to work",e:"Trạng từ tần suất đứng trước động từ thường."}]},
+{id:"pc",t:"Hiện tại tiếp diễn (Present Continuous)",lv:"A1",f:"S + am/is/are + V-ing\nPhủ định: S + am/is/are + not + V-ing\nNghi vấn: Am/Is/Are + S + V-ing?",u:"Việc đang diễn ra ngay lúc nói, kế hoạch gần đã sắp xếp.\nDấu hiệu: now, at the moment, right now, today.\nKhông dùng với động từ trạng thái: know, like, want, love.",ex:[["I am studying English now.","Bây giờ tôi đang học tiếng Anh."],["They are playing in the garden.","Họ đang chơi trong vườn."],["We are meeting him tomorrow.","Ngày mai chúng tôi sẽ gặp anh ấy."]],mi:[["I am knowing the answer.","I know the answer.","know là động từ trạng thái, không chia tiếp diễn."],["She is watch TV.","She is watching TV.","Sau is/am/are dùng V-ing."]],
+q:[{k:"mc",q:"Look! The baby ___.",o:["sleeps","is sleeping","sleep","slept"],a:1,e:"Look! chỉ việc đang xảy ra."},{k:"mc",q:"Which sentence is correct?",o:["I am wanting a coffee.","I want a coffee.","I wanting a coffee.","I am want a coffee."],a:1,e:"want là động từ trạng thái."},{k:"fill",q:"She ___ (cook) dinner at the moment.",a:["is cooking"],e:"at the moment dùng tiếp diễn: is + V-ing."},{k:"fill",q:"We ___ (not/work) today.",a:["are not working","aren't working"],e:"are not + V-ing."},{k:"fix",q:"They are play football now.",a:["They are playing football now."],e:"Sau are dùng V-ing."},{k:"order",w:["is","raining","It","now"],a:"It is raining now",e:"S + is + V-ing + now."}]},
+{id:"pa",t:"Quá khứ đơn (Past Simple)",lv:"A1",f:"Khẳng định: S + V2/V-ed\nPhủ định: S + did not + V\nNghi vấn: Did + S + V?",u:"Hành động đã xong ở thời điểm xác định trong quá khứ.\nDấu hiệu: yesterday, last week, ago, in 2020.\nĐộng từ bất quy tắc: go–went, see–saw, have–had.",ex:[["We visited Hoi An last year.","Năm ngoái chúng tôi đã thăm Hội An."],["She did not come to the party.","Cô ấy đã không đến bữa tiệc."],["Did you see that movie?","Bạn đã xem bộ phim đó chưa?"]],mi:[["He didn't went to school.","He didn't go to school.","Sau did/didn't dùng động từ nguyên mẫu."],["I buyed a new phone.","I bought a new phone.","buy là động từ bất quy tắc: bought."]],
+q:[{k:"mc",q:"I ___ to Da Nang two years ago.",o:["go","goes","went","gone"],a:2,e:"ago nên dùng quá khứ đơn; go → went."},{k:"mc",q:"She ___ her keys yesterday.",o:["lose","lost","losed","has lose"],a:1,e:"lose → lost."},{k:"fill",q:"They ___ (not/watch) TV last night.",a:["did not watch","didn't watch"],e:"did not + V nguyên mẫu."},{k:"fill",q:"___ you finish the homework? (Do/Did)",a:["did"],e:"Câu hỏi quá khứ dùng Did."},{k:"fix",q:"She didn't called me yesterday.",a:["She didn't call me yesterday."],e:"Sau didn't dùng động từ nguyên mẫu."},{k:"order",w:["We","a","saw","movie","yesterday"],a:"We saw a movie yesterday",e:"S + V2 + O + trạng từ thời gian."}]},
+{id:"pp",t:"Hiện tại hoàn thành (Present Perfect)",lv:"A2",f:"S + have/has + V3\nPhủ định: S + have/has not + V3\nNghi vấn: Have/Has + S + V3?",u:"Việc đã xảy ra và còn liên quan hiện tại, kinh nghiệm sống.\nDấu hiệu: already, yet, ever, never, since, for, just.\nfor + khoảng thời gian, since + mốc thời gian.",ex:[["I have lived here for three years.","Tôi đã sống ở đây ba năm."],["She has never eaten sushi.","Cô ấy chưa bao giờ ăn sushi."],["Have you finished yet?","Bạn xong chưa?"]],mi:[["I have seen him yesterday.","I saw him yesterday.","Có mốc quá khứ rõ (yesterday) thì dùng quá khứ đơn."],["She has went home.","She has gone home.","Sau has dùng V3: gone."]],
+q:[{k:"mc",q:"I have known her ___ 2015.",o:["for","since","ago","from"],a:1,e:"since + mốc thời gian."},{k:"mc",q:"He ___ just left.",o:["have","has","had","is"],a:1,e:"He đi với has."},{k:"fill",q:"We ___ (live) here for ten years.",a:["have lived"],e:"for + khoảng thời gian dùng hiện tại hoàn thành."},{k:"fill",q:"She has ___ (eat) breakfast already.",a:["eaten"],e:"V3 của eat là eaten."},{k:"fix",q:"They have went to Paris.",a:["They have gone to Paris."],e:"V3 của go là gone."},{k:"order",w:["never","I","have","been","there"],a:"I have never been there",e:"have + never + V3."}]},
+{id:"fu",t:"Tương lai: will và be going to",lv:"A2",f:"will + V (quyết định tức thời, dự đoán)\nam/is/are going to + V (dự định đã có từ trước)",u:"will: quyết định ngay lúc nói, lời hứa, dự đoán không có căn cứ.\nbe going to: kế hoạch đã định, dự đoán có dấu hiệu rõ ràng.",ex:[["I will help you with that.","Tôi sẽ giúp bạn việc đó."],["I am going to learn guitar this year.","Năm nay tôi định học guitar."],["Look at the clouds! It is going to rain.","Nhìn mây kìa! Trời sắp mưa."]],mi:[["I will to call you.","I will call you.","Sau will dùng động từ nguyên mẫu, không có to."],["She is going to goes.","She is going to go.","be going to + V nguyên mẫu."]],
+q:[{k:"mc",q:"The phone is ringing. I ___ answer it.",o:["am going to","will","would","am"],a:1,e:"Quyết định ngay lúc nói dùng will."},{k:"mc",q:"I have bought tickets. We ___ visit Hue.",o:["will","are going to","go","visited"],a:1,e:"Dự định có từ trước dùng be going to."},{k:"fill",q:"Look at that car! It ___ (crash).",a:["is going to crash"],e:"Có dấu hiệu rõ ràng: be going to."},{k:"fill",q:"I promise I ___ (not/tell) anyone.",a:["will not tell","won't tell"],e:"Lời hứa dùng will."},{k:"fix",q:"She will goes tomorrow.",a:["She will go tomorrow."],e:"Sau will dùng V nguyên mẫu."},{k:"order",w:["going","He","to","is","study","tonight"],a:"He is going to study tonight",e:"S + is going to + V."}]},
+{id:"co",t:"Câu điều kiện loại 1 và 2",lv:"B1",f:"Loại 1: If + hiện tại đơn, S + will + V\nLoại 2: If + quá khứ đơn, S + would + V\n(Loại 2 dùng were cho mọi ngôi: If I were you...)",u:"Loại 1: tình huống có thể xảy ra ở hiện tại hoặc tương lai.\nLoại 2: tình huống không có thật hoặc khó xảy ra ở hiện tại.",ex:[["If it rains, I will stay home.","Nếu trời mưa, tôi sẽ ở nhà."],["If I had more time, I would travel more.","Nếu có nhiều thời gian hơn, tôi sẽ đi nhiều hơn."],["If I were you, I would study harder.","Nếu tôi là bạn, tôi sẽ học chăm hơn."]],mi:[["If it will rain, I stay home.","If it rains, I will stay home.","Mệnh đề if không dùng will."],["If I would have money, I would buy it.","If I had money, I would buy it.","Mệnh đề if loại 2 dùng quá khứ đơn."]],
+q:[{k:"mc",q:"If she ___ hard, she will pass the exam.",o:["study","studies","will study","studied"],a:1,e:"Loại 1: if + hiện tại đơn."},{k:"mc",q:"If I ___ rich, I would buy a big house.",o:["am","was","were","will be"],a:2,e:"Loại 2 thường dùng were cho mọi ngôi."},{k:"fill",q:"If we leave now, we ___ (be) on time.",a:["will be"],e:"Loại 1: will + V."},{k:"fill",q:"If he ___ (know) the answer, he would tell us.",a:["knew"],e:"Loại 2: if + quá khứ đơn."},{k:"fix",q:"If it will be sunny, we will go out.",a:["If it is sunny, we will go out."],e:"Không dùng will trong mệnh đề if."},{k:"order",w:["would","If","I","were","you","go","I"],a:"If I were you I would go",e:"If I were you, I would + V."}]},
+{id:"pv",t:"Câu bị động (Passive Voice)",lv:"B1",f:"S + be + V3 (+ by agent)\nHiện tại đơn: am/is/are + V3\nQuá khứ đơn: was/were + V3\nTương lai: will be + V3",u:"Nhấn mạnh đối tượng chịu tác động hoặc khi không cần/không biết người làm.\nChuyển: tân ngữ thành chủ ngữ, be chia theo thì của câu chủ động, động từ thành V3.",ex:[["The report was finished yesterday.","Báo cáo đã được hoàn thành hôm qua."],["English is spoken all over the world.","Tiếng Anh được nói khắp thế giới."],["The house will be built next year.","Ngôi nhà sẽ được xây vào năm sau."]],mi:[["The cake was eat by Tom.","The cake was eaten by Tom.","Sau be dùng V3: eaten."],["The window broke by the boy.","The window was broken by the boy.","Thiếu be trong câu bị động."]],
+q:[{k:"mc",q:"This book ___ by a famous author.",o:["wrote","was written","is write","has wrote"],a:1,e:"was + V3 (written)."},{k:"mc",q:"Rice ___ in Vietnam.",o:["grows","is grown","grown","growing"],a:1,e:"Hiện tại đơn bị động: is + V3."},{k:"fill",q:"The letters ___ (send) yesterday.",a:["were sent"],e:"Số nhiều, quá khứ: were + V3."},{k:"fill",q:"The work will ___ (finish) tomorrow.",a:["be finished"],e:"will be + V3."},{k:"fix",q:"The door was open by Mary.",a:["The door was opened by Mary."],e:"Cần V3: opened."},{k:"order",w:["was","The","stolen","car","last","night"],a:"The car was stolen last night",e:"S + was + V3 + thời gian."}]},
+{id:"ar",t:"Mạo từ a / an / the",lv:"A1",f:"a + danh từ đếm được số ít bắt đầu bằng âm phụ âm\nan + danh từ bắt đầu bằng âm nguyên âm\nthe + danh từ đã xác định hoặc duy nhất",u:"Dựa vào ÂM ĐỌC, không phải chữ cái: an hour, a university.\nthe: vật đã nhắc trước đó, duy nhất (the sun), so sánh nhất.\nKhông dùng mạo từ với danh từ số nhiều nói chung.",ex:[["I have a book and an apple.","Tôi có một quyển sách và một quả táo."],["She is an honest girl.","Cô ấy là cô gái trung thực."],["Please close the door.","Làm ơn đóng cửa lại."]],mi:[["He is a engineer.","He is an engineer.","engineer bắt đầu bằng âm nguyên âm."],["I saw a hour ago.","I saw him an hour ago.","hour có âm h câm nên dùng an."]],
+q:[{k:"mc",q:"She is ___ university student.",o:["a","an","the","no article"],a:0,e:"university đọc /ju:/, âm phụ âm."},{k:"mc",q:"I waited for ___ hour.",o:["a","an","the","some"],a:1,e:"hour đọc /aʊə/ (h câm)."},{k:"fill",q:"There is a cat. ___ cat is black. (a/the)",a:["the"],e:"Con mèo đã được nhắc trước đó."},{k:"fill",q:"He eats ___ apple every day. (a/an)",a:["an"],e:"apple bắt đầu bằng nguyên âm."},{k:"fix",q:"She is a honest person.",a:["She is an honest person."],e:"honest có h câm: an."},{k:"order",w:["sun","The","hot","is"],a:"The sun is hot",e:"the sun: duy nhất."}]},
+{id:"mo",t:"Động từ khuyết thiếu (can, must, should, may)",lv:"A2",f:"S + modal + V (nguyên mẫu, không to)\nPhủ định: modal + not + V\nNghi vấn: Modal + S + V?",u:"can: khả năng, xin phép. must: bắt buộc, suy luận chắc chắn. should: lời khuyên. may/might: khả năng có thể xảy ra.\nmustn't = cấm; don't have to = không cần.",ex:[["She can swim very well.","Cô ấy bơi rất giỏi."],["You should drink more water.","Bạn nên uống nhiều nước hơn."],["You mustn't smoke here.","Bạn không được hút thuốc ở đây."]],mi:[["She can to swim.","She can swim.","Sau can dùng V nguyên mẫu, không to."],["He musts go.","He must go.","Modal không thêm s ở ngôi thứ ba."]],
+q:[{k:"mc",q:"You ___ wear a seat belt. It's the law.",o:["can","must","may","would"],a:1,e:"Bắt buộc theo luật: must."},{k:"mc",q:"You look tired. You ___ rest.",o:["should","must not","can","will"],a:0,e:"Lời khuyên: should."},{k:"fill",q:"He ___ (can/can't) drive; he is only 10.",a:["can't","cannot"],e:"Mới 10 tuổi nên không thể lái xe."},{k:"fill",q:"You ___ park here. It is forbidden. (must/mustn't)",a:["mustn't","must not"],e:"mustn't = cấm."},{k:"fix",q:"She cans speak three languages.",a:["She can speak three languages."],e:"can không thêm s."},{k:"order",w:["should","You","see","a","doctor"],a:"You should see a doctor",e:"should + V."}]},
+{id:"cs",t:"So sánh hơn và so sánh nhất",lv:"A2",f:"Tính từ ngắn: adj-er + than / the adj-est\nTính từ dài: more + adj + than / the most + adj\nBất quy tắc: good–better–best, bad–worse–worst",u:"So sánh hơn giữa hai đối tượng, so sánh nhất giữa ba trở lên.\nTính từ ngắn gấp đôi phụ âm cuối: big–bigger–biggest.",ex:[["This bag is cheaper than that one.","Cái túi này rẻ hơn cái kia."],["She is the tallest girl in the class.","Cô ấy là cô gái cao nhất lớp."],["English is more difficult than I thought.","Tiếng Anh khó hơn tôi nghĩ."]],mi:[["He is more tall than me.","He is taller than me.","tall là tính từ ngắn: taller."],["This is the most good movie.","This is the best movie.","good bất quy tắc: best."]],
+q:[{k:"mc",q:"Today is ___ than yesterday.",o:["hot","hotter","more hot","the hottest"],a:1,e:"hot gấp đôi t: hotter."},{k:"mc",q:"She is ___ student in our class.",o:["better","the best","good","more good"],a:1,e:"good → best, kèm the."},{k:"fill",q:"This book is ___ (interesting) than that one.",a:["more interesting"],e:"Tính từ dài dùng more."},{k:"fill",q:"Mount Everest is the ___ (high) mountain in the world.",a:["highest"],e:"So sánh nhất tính từ ngắn: the + adj-est."},{k:"fix",q:"My house is more big than yours.",a:["My house is bigger than yours."],e:"big là tính từ ngắn."},{k:"order",w:["than","is","faster","A car","a bike"],a:"A car is faster than a bike",e:"S + is + adj-er + than."}]},
+{id:"pr",t:"Giới từ thời gian: in, on, at",lv:"A1",f:"at + giờ/thời điểm: at 7 o'clock, at night\non + ngày/thứ/ngày cụ thể: on Monday, on 5 May\nin + tháng/năm/mùa/buổi: in June, in 2024, in the morning",u:"Đi từ nhỏ đến lớn: at (điểm) → on (ngày) → in (khoảng dài).\nThành ngữ: at the weekend, on the weekend (Mỹ), in the evening, at night.",ex:[["The class starts at 8 a.m.","Lớp bắt đầu lúc 8 giờ sáng."],["My birthday is on 12 March.","Sinh nhật tôi vào ngày 12 tháng 3."],["He was born in 2005.","Anh ấy sinh năm 2005."]],mi:[["I will see you in Monday.","I will see you on Monday.","Thứ trong tuần dùng on."],["She wakes up in 6 o'clock.","She wakes up at 6 o'clock.","Giờ cụ thể dùng at."]],
+q:[{k:"mc",q:"We have a meeting ___ Friday.",o:["in","on","at","by"],a:1,e:"Thứ dùng on."},{k:"mc",q:"I usually study ___ night.",o:["in","on","at","by"],a:2,e:"at night là cụm cố định."},{k:"fill",q:"School starts ___ September. (in/on/at)",a:["in"],e:"Tháng dùng in."},{k:"fill",q:"The film begins ___ 9 p.m. (in/on/at)",a:["at"],e:"Giờ cụ thể dùng at."},{k:"fix",q:"My birthday is in 5 May.",a:["My birthday is on 5 May."],e:"Ngày cụ thể dùng on."},{k:"order",w:["in","She","born","was","1999"],a:"She was born in 1999",e:"Năm dùng in."}]},
+{id:"rc",t:"Mệnh đề quan hệ (who, which, that)",lv:"B1",f:"Người: N + who/that + V\nVật: N + which/that + V\nSở hữu: N + whose + N\nNơi chốn: N + where + S + V",u:"Dùng để bổ sung thông tin cho danh từ đứng trước.\nwho thay cho người, which thay cho vật, that thay cho cả hai (không dùng sau dấu phẩy).",ex:[["The girl who lives next door is my friend.","Cô gái sống nhà bên là bạn tôi."],["This is the book which I bought yesterday.","Đây là quyển sách mà tôi đã mua hôm qua."],["That is the city where I was born.","Đó là thành phố nơi tôi sinh ra."]],mi:[["The man which called you is my uncle.","The man who called you is my uncle.","Người dùng who, không dùng which."],["The girl whose she is tall is my sister.","The girl who is tall is my sister.","whose đã thay cho tính từ sở hữu, không thêm đại từ."]],
+q:[{k:"mc",q:"The teacher ___ teaches us English is very kind.",o:["which","who","where","whose"],a:1,e:"Chỉ người: who."},{k:"mc",q:"I like the phone ___ you gave me.",o:["who","which","where","whose"],a:1,e:"Chỉ vật: which (hoặc that)."},{k:"fill",q:"That is the restaurant ___ we had dinner. (where/who)",a:["where"],e:"Nơi chốn: where."},{k:"fill",q:"He is the boy ___ bike was stolen. (who/whose)",a:["whose"],e:"Sở hữu: whose."},{k:"fix",q:"The book who I read was great.",a:["The book which I read was great.","The book that I read was great."],e:"Vật dùng which hoặc that."},{k:"order",w:["lives","I","know","the","who","man","here"],a:"I know the man who lives here",e:"N + who + V."}]}
 ];
+/* English: structured grammar */
+S.gp=S.gp||{};S.gb=S.gb||{};
+var GQ="",GF="all",GV=null,QZ=null;window.GT_=GT;window.QZ_=function(){return QZ};
+function nrm(s){return String(s).toLowerCase().replace(/[’‘`]/g,"'").replace(/[.,!?;:]+/g," ").replace(/\s+/g," ").trim()}
+function gShell(){$("p-gram").innerHTML='<div class="card stack"><input id="g-q" placeholder="Tìm chủ đề hoặc công thức (ví dụ: will, who, passive)"><div class="chips" style="margin:0"><button class="ghost" data-gf="all" id="gf1">Tất cả</button><button class="ghost" data-gf="bm" id="gf2">⭐ Đã lưu</button></div><div class="mut" id="g-sum"></div></div><div id="g-body"></div>';
+  $("g-q").value=GQ;$("g-q").oninput=function(){GQ=this.value;glist()};
+  $("p-gram").onclick=gClick}
 function glist(){
-  var h=G.map(function(g){return '<details><summary>'+esc(g[0])+'</summary><div class="pre">'+esc(g[1])+'</div></details>'}).join("");
-  h+=S.gram.map(function(g){return '<details><summary>'+esc(g.t)+' <button class="x" data-del="'+g.id+'" aria-label="Xoá">×</button></summary><div class="pre">'+esc(g.b)+'</div></details>'}).join("");
-  $("g-list").innerHTML=h;
+  if(!$("g-body")||!$("g-q"))gShell();
+  $("gf1").setAttribute("aria-pressed",GF==="all");$("gf2").setAttribute("aria-pressed",GF==="bm");
+  var done=GT.filter(function(g){return S.gp[g.id]}).length,avg=0;GT.forEach(function(g){if(S.gp[g.id])avg+=S.gp[g.id].best});
+  $("g-sum").textContent="Đã làm bài: "+done+"/"+GT.length+" chủ đề"+(done?" · điểm cao nhất trung bình "+Math.round(avg/done)+"%":"");
+  if(QZ){gQuiz();return}
+  if(GV){gDetail();return}
+  var q=nrm(GQ),l=GT.filter(function(g){return (GF==="all"||S.gb[g.id])&&(!q||nrm(g.t+" "+g.f+" "+g.u).indexOf(q)>=0)});
+  $("g-body").innerHTML=l.length?l.map(function(g){var p=S.gp[g.id];return '<div class="card" style="margin-top:10px" data-open="'+g.id+'" role="button"><div class="row" style="justify-content:space-between;align-items:center"><b>'+esc(g.t)+'</b><span class="mut">'+g.lv+(S.gb[g.id]?" ⭐":"")+'</span></div><div class="bar" style="margin-top:8px"><i style="width:'+(p?p.best:0)+'%"></i></div><div class="mut">'+(p?"Điểm cao nhất "+p.best+"% · đã làm "+p.n+" lần":"Chưa làm bài")+'</div></div>'}).join(""):'<div class="card mut" style="margin-top:10px">Không có chủ đề phù hợp.</div>';
 }
-var lastG=null;
-$("g-ask").onclick=function(){
-  var q=$("g-q").value.trim();if(!q){$("g-q").focus();return}
-  $("g-out").textContent="Đang soạn giải thích…";$("g-save").hidden=true;
-  ask("Giải thích ngữ pháp tiếng Anh bằng tiếng Việt, ngắn gọn, dễ hiểu, có công thức và 3 ví dụ kèm dịch. Câu hỏi: "+q+"\nChỉ dùng văn bản thường, không dùng markdown.")
-  .then(function(t){lastG={t:q,b:t.trim()};$("g-out").textContent=lastG.b;$("g-save").hidden=false}).catch(function(e){aiErr(e,$("g-out"))});
-};
-$("g-save").onclick=function(){if(lastG){S.gram.push({id:Date.now(),t:lastG.t,b:lastG.b});lastG=null;save();$("g-save").hidden=true;$("g-out").textContent="Đã lưu vào sổ ngữ pháp.";glist()}};
-$("g-list").onclick=function(ev){var id=ev.target.dataset.del;if(id){ev.preventDefault();S.gram=S.gram.filter(function(g){return String(g.id)!==id});save();glist()}};
+function gClick(ev){var el=ev.target.closest("[data-gf],[data-open],[data-back],[data-bm],[data-start],[data-opt],[data-chk],[data-nx],[data-w],[data-ord]");if(!el)return;var d=el.dataset;
+  if(d.gf){GF=d.gf;glist()}
+  else if(d.open){GV=d.open;glist();window.scrollTo(0,0)}
+  else if(d.back!==undefined){GV=null;QZ=null;glist()}
+  else if(d.bm){if(S.gb[d.bm])delete S.gb[d.bm];else S.gb[d.bm]=1;save();glist()}
+  else if(d.start){startQuiz(d.start)}
+  else if(d.opt!==undefined&&QZ&&!QZ.ans){answer(+d.opt)}
+  else if(d.chk!==undefined&&QZ&&!QZ.ans){var v=$("qa").value;answer(v)}
+  else if(d.w!==undefined&&QZ&&!QZ.ans){var q=QZ.qs[QZ.i];if(QZ.pick.indexOf(+d.w)<0){QZ.pick.push(+d.w);gQuiz()}}
+  else if(d.ord==="undo"&&QZ&&!QZ.ans){QZ.pick.pop();gQuiz()}
+  else if(d.ord==="ok"&&QZ&&!QZ.ans){var q2=QZ.qs[QZ.i];answer(QZ.pick.map(function(k){return q2.w[k]}).join(" "))}
+  else if(d.nx!==undefined){QZ.i++;QZ.pick=[];QZ.ans=null;if(QZ.i>=QZ.qs.length)finishQuiz();else gQuiz()}
+}
+function gDetail(){var g=GT.filter(function(x){return x.id===GV})[0];if(!g){GV=null;glist();return}
+  var h='<div class="row" style="margin-top:10px"><button class="ghost" data-back="1">← Danh sách</button><button class="ghost" data-bm="'+g.id+'">'+(S.gb[g.id]?"⭐ Bỏ lưu":"☆ Lưu")+'</button></div><div class="card stack" style="margin-top:10px"><b>'+esc(g.t)+'</b><h2 style="margin:6px 0 0">Công thức</h2><div class="pre">'+esc(g.f)+'</div><h2 style="margin:6px 0 0">Cách dùng</h2><div class="pre">'+esc(g.u)+'</div><h2 style="margin:6px 0 0">Ví dụ</h2>'+g.ex.map(function(e){return '<div><div>'+esc(e[0])+'</div><div class="mut">'+esc(e[1])+'</div></div>'}).join("")+'<h2 style="margin:6px 0 0">Lỗi thường gặp</h2>'+g.mi.map(function(m){return '<div><div class="od">✗ '+esc(m[0])+'</div><div>✓ '+esc(m[1])+'</div><div class="mut">'+esc(m[2])+'</div></div>'}).join("")+'</div><button style="width:100%;margin-top:10px" data-start="'+g.id+'">Làm bài tập ('+g.q.length+' câu)</button>';
+  $("g-body").innerHTML=h}
+function shuf(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function startQuiz(id){var g=GT.filter(function(x){return x.id===id})[0];QZ={g:g,qs:g.q.slice(),i:0,sc:0,ans:null,pick:[],wrong:[]};glist()}
+function answer(v){var q=QZ.qs[QZ.i],ok=false;
+  if(q.k==="mc")ok=v===q.a;
+  else if(q.k==="fill")ok=q.a.some(function(a){return nrm(a)===nrm(v)});
+  else if(q.k==="fix")ok=q.a.some(function(a){return nrm(a)===nrm(v)});
+  else ok=nrm(q.a)===nrm(v);
+  QZ.ans={ok:ok,v:v};if(ok)QZ.sc++;else QZ.wrong.push(q);gQuiz()}
+function gQuiz(){var q=QZ.qs[QZ.i],a=QZ.ans,h='<div class="row" style="margin-top:10px;justify-content:space-between"><button class="ghost" data-back="1">Thoát</button><span class="mut">Câu '+(QZ.i+1)+'/'+QZ.qs.length+' · đúng '+QZ.sc+'</span></div><div class="card stack" style="margin-top:10px"><div class="mut">'+({mc:"Chọn đáp án đúng",fill:"Điền vào chỗ trống",fix:"Sửa lỗi sai, viết lại cả câu",order:"Sắp xếp các từ thành câu đúng"}[q.k])+'</div>';
+  if(q.k==="mc"){h+='<b>'+esc(q.q)+'</b>'+q.o.map(function(o,i){var st=a?(i===q.a?' style="background:var(--accbg);color:var(--acc)"':(i===a.v?' style="background:var(--warnbg);color:var(--warn)"':'')):'';return '<button class="ghost" data-opt="'+i+'"'+st+'>'+esc(o)+'</button>'}).join("")}
+  else if(q.k==="fill"||q.k==="fix"){h+='<b>'+esc(q.q)+'</b><input id="qa" autocomplete="off" autocapitalize="off" '+(a?'value="'+esc(a.v)+'" disabled':'')+' placeholder="'+(q.k==="fix"?"Viết lại câu đúng":"Điền từ")+'">'+(a?'':'<button data-chk="1">Kiểm tra</button>')}
+  else{h+='<div class="row" style="flex-wrap:wrap">'+q.w.map(function(w,i){return '<button class="ghost" data-w="'+i+'"'+(QZ.pick.indexOf(i)>=0?' disabled':'')+'>'+esc(w)+'</button>'}).join("")+'</div><div class="card" style="min-height:44px">'+esc(QZ.pick.map(function(k){return q.w[k]}).join(" "))+'</div>'+(a?'':'<div class="row"><button class="ghost" data-ord="undo">Xoá từ cuối</button><button data-ord="ok" '+(QZ.pick.length===q.w.length?'':'disabled')+'>Kiểm tra</button></div>')}
+  if(a){h+='<div class="'+(a.ok?'ok':'banner')+'" style="padding:10px;border-radius:10px"><b>'+(a.ok?"Chính xác!":"Chưa đúng.")+'</b>'+(a.ok?'':'<div>Đáp án: '+esc(q.k==="mc"?q.o[q.a]:(q.k==="order"?q.a:q.a[0]))+'</div>')+'<div>'+esc(q.e)+'</div></div><button data-nx="1">'+(QZ.i+1>=QZ.qs.length?"Xem kết quả":"Câu tiếp")+'</button>'}
+  $("g-body").innerHTML=h+'</div>'}
+function finishQuiz(){var g=QZ.g,pc=Math.round(QZ.sc*100/QZ.qs.length),p=S.gp[g.id]||{best:0,n:0};p.best=Math.max(p.best,pc);p.n++;p.last=Date.now();S.gp[g.id]=p;save();
+  var msg=pc>=90?"Xuất sắc!":pc>=70?"Khá tốt, ôn thêm các câu sai nhé.":"Hãy đọc lại công thức và lỗi thường gặp rồi làm lại.";
+  $("g-body").innerHTML='<div class="card stack" style="margin-top:10px;text-align:center"><div class="big">'+QZ.sc+'/'+QZ.qs.length+' · '+pc+'%</div><div>'+msg+'</div>'+(QZ.wrong.length?'<div style="text-align:left"><b>Các câu cần xem lại</b>'+QZ.wrong.map(function(q){return '<div class="mut" style="margin-top:6px">'+esc(q.q||q.w.join(" "))+' → <b>'+esc(q.k==="mc"?q.o[q.a]:(q.k==="order"?q.a:q.a[0]))+'</b></div>'}).join("")+'</div>':'')+'<button data-start="'+g.id+'">Làm lại</button><button class="ghost" data-open="'+g.id+'">Về bài học</button><button class="ghost" data-back="1">Danh sách</button></div>';QZ=null}
 
 /* init */
 if(window.TauApp){$("n-perm").hidden=true}

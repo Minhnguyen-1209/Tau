@@ -45,6 +45,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.content.res.ColorStateList
@@ -115,8 +116,8 @@ class MainActivity : Activity() {
     private val cream = Color.parseColor("#FAF5F0")
     private val line = Color.parseColor("#EFE6DE")
     private val folds = HashMap<String, Boolean>()
-    private val groupPages = arrayOf(intArrayOf(0, 1, 2), intArrayOf(5, 3, 4), intArrayOf(7, 6))
-    private val groupNames = arrayOf(arrayOf("Thời gian", "Tập trung", "Nhắc nhở"), arrayOf("Bản thân", "Tiền & ghi chú", "Trò chơi"), arrayOf("Tiếng Anh", "Toán Lý"))
+    private val groupPages = arrayOf(intArrayOf(0, 1, 2), intArrayOf(5, 3, 4, 8), intArrayOf(7, 6))
+    private val groupNames = arrayOf(arrayOf("Thời gian", "Tập trung", "Nhắc nhở"), arrayOf("Bản thân", "Tiền & ghi chú", "Trò chơi", "Tải xuống"), arrayOf("Tiếng Anh", "Toán Lý"))
     private val lastPage = intArrayOf(0, 5, 7)
     private lateinit var subRow: LinearLayout
     private lateinit var hdrStatus: TextView
@@ -131,6 +132,11 @@ class MainActivity : Activity() {
     private lateinit var lHealth: LinearLayout
     private lateinit var web: WebView
     private lateinit var gameWeb: WebView
+    private lateinit var sDown: ScrollView
+    private lateinit var lDown: LinearLayout
+    private var dlQuery = ""
+    private var dlType = 0
+    private var dlSort = 0
     private val chrome = ArrayList<View>()
     private lateinit var wellWeb: WebView
     private lateinit var sciWeb: WebView
@@ -162,10 +168,37 @@ class MainActivity : Activity() {
         fun syncReminders(json: String) {
             Reminders.sync(applicationContext, json)
         }
+
+        @JavascriptInterface
+        fun startFocus(minutes: Int): String {
+            val c = applicationContext
+            if (Store.focusEnd(c) > System.currentTimeMillis()) return "Chế độ tập trung đang chạy rồi"
+            if (Store.focusApps(c).isEmpty()) return "Hãy vào tab Tập trung và tick ít nhất một app cần chặn trước"
+            runOnUiThread { startFocus(minutes) }
+            return "ok"
+        }
     }
 
     /* ---------- Cầu nối cho tab Bản thân ---------- */
     inner class Bridge2 {
+        @JavascriptInterface
+        fun waterState(): String {
+            val r = Health.load(applicationContext).firstOrNull { it.id == 0 } ?: return "{}"
+            return JSONObject().put("on", r.on).put("interval", r.interval).toString()
+        }
+
+        @JavascriptInterface
+        fun waterRemind(on: Boolean, interval: Int) {
+            val c = applicationContext
+            val list = Health.load(c)
+            val r = list.firstOrNull { it.id == 0 } ?: return
+            r.on = on
+            r.interval = interval.coerceIn(20, 480)
+            Health.save(c, list)
+            Health.schedule(c, r)
+            runOnUiThread { if (on) askNotif() }
+        }
+
         @JavascriptInterface
         fun weekJson(): String {
             val c = applicationContext
@@ -503,10 +536,14 @@ class MainActivity : Activity() {
         val p3 = scrollPage()
         sHealth = p3.first
         lHealth = p3.second
+        val p4 = scrollPage()
+        sDown = p4.first
+        lDown = p4.second
         web = makeWeb()
         content.addView(sTime, FrameLayout.LayoutParams(-1, -1))
         content.addView(sFocus, FrameLayout.LayoutParams(-1, -1))
         content.addView(sHealth, FrameLayout.LayoutParams(-1, -1))
+        content.addView(sDown, FrameLayout.LayoutParams(-1, -1))
         content.addView(web, FrameLayout.LayoutParams(-1, -1))
         gameWeb = makeGames()
         content.addView(gameWeb, FrameLayout.LayoutParams(-1, -1))
@@ -590,6 +627,7 @@ class MainActivity : Activity() {
         sTime.visibility = if (i == 0) View.VISIBLE else View.GONE
         sFocus.visibility = if (i == 1) View.VISIBLE else View.GONE
         sHealth.visibility = if (i == 2) View.VISIBLE else View.GONE
+        sDown.visibility = if (i == 8) View.VISIBLE else View.GONE
         web.visibility = if (i == 3 || i == 7) View.VISIBLE else View.GONE
         if (i == 3 || i == 7) webMode = if (i == 7) "eng" else "life"
         applyWebMode()
@@ -612,11 +650,142 @@ class MainActivity : Activity() {
         refresh()
     }
 
+
+    /* ---------- Tải xuống ---------- */
+    private fun hasFiles(): Boolean =
+        if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
+        else checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
+    private fun sz(b: Long): String = when {
+        b >= 1L shl 30 -> String.format("%.1f GB", b / 1073741824.0)
+        b >= 1L shl 20 -> String.format("%.1f MB", b / 1048576.0)
+        b >= 1L shl 10 -> String.format("%.0f KB", b / 1024.0)
+        else -> "$b B"
+    }
+
+    private fun typeOf(f: java.io.File): Int = when (f.extension.lowercase()) {
+        "jpg", "jpeg", "png", "gif", "webp", "heic", "bmp" -> 1
+        "mp4", "mkv", "mov", "avi", "webm", "3gp" -> 2
+        "mp3", "m4a", "wav", "ogg", "flac", "aac" -> 3
+        "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "epub" -> 4
+        "apk" -> 5
+        else -> 6
+    }
+
+    private fun buildDown() {
+        val ll = lDown
+        ll.removeAllViews()
+        ll.addView(tv("Tải xuống", 22f, true).also { it.setPadding(0, dp(8), 0, dp(10)) })
+        if (!hasFiles()) {
+            val c = card()
+            c.addView(tv("Cần quyền truy cập tệp", 16f, true))
+            c.addView(tv("Để xem, tìm và dọn các tệp trong thư mục Tải xuống, Tau cần quyền \"Truy cập tất cả tệp\". Tau chỉ đọc thư mục Tải xuống và chỉ xoá khi bạn bấm xác nhận.", 13f, false, mut).also { it.setPadding(0, dp(6), 0, dp(10)) })
+            c.addView(btn("Cấp quyền") {
+                try {
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+                    } else {
+                        requestPermissions(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 77)
+                    }
+                } catch (e: Exception) {
+                    startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                }
+            })
+            ll.addView(c)
+            return
+        }
+        val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val all = (dir.listFiles() ?: emptyArray()).filter { it.isFile && !it.name.startsWith(".") }
+        val top = card()
+        val total = all.sumOf { it.length() }
+        top.addView(tv("${all.size} tệp · ${sz(total)}", 15f, true))
+        val free = StatFs(dir.absolutePath).availableBytes
+        top.addView(tv("Bộ nhớ còn trống ${sz(free)}", 12f, false, mut))
+        val q = EditText(this)
+        q.hint = "Tìm theo tên tệp"
+        q.setText(dlQuery)
+        q.setSingleLine()
+        top.addView(q)
+        val typeRow = LinearLayout(this)
+        val sortRow = LinearLayout(this)
+        val listBox = LinearLayout(this)
+        listBox.orientation = LinearLayout.VERTICAL
+        fun refill() {
+            typeRow.removeAllViews()
+            sortRow.removeAllViews()
+            listBox.removeAllViews()
+            val tn = arrayOf("Tất cả", "Ảnh", "Video", "Nhạc", "Tài liệu", "APK", "Khác")
+            for (k in tn.indices) {
+                val b = seg(tn[k], k == dlType) { dlType = k; refill() }
+                typeRow.addView(b, LinearLayout.LayoutParams(-2, -2).also { it.rightMargin = dp(6) })
+            }
+            val sn = arrayOf("Mới nhất", "Nặng nhất", "Tên A-Z")
+            for (k in sn.indices) {
+                val b = seg(sn[k], k == dlSort) { dlSort = k; refill() }
+                sortRow.addView(b, LinearLayout.LayoutParams(0, -2, 1f).also { it.rightMargin = dp(6) })
+            }
+            var l = all.filter { (dlType == 0 || typeOf(it) == dlType) && (dlQuery.isBlank() || it.name.contains(dlQuery, true)) }
+            l = when (dlSort) {
+                1 -> l.sortedByDescending { it.length() }
+                2 -> l.sortedBy { it.name.lowercase() }
+                else -> l.sortedByDescending { it.lastModified() }
+            }
+            if (l.isEmpty()) listBox.addView(tv("Không có tệp phù hợp.", 13f, false, mut).also { it.setPadding(0, dp(12), 0, 0) })
+            for (f in l.take(150)) {
+                val c = card()
+                c.addView(tv(f.name, 14f, true))
+                val old = (System.currentTimeMillis() - f.lastModified()) / 86400000L
+                c.addView(tv("${sz(f.length())} · ${java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(f.lastModified()))}" + (if (old >= 30) " · $old ngày trước" else ""), 12f, false, mut))
+                val row = LinearLayout(this)
+                row.setPadding(0, dp(8), 0, 0)
+                row.addView(btn("Mở") { openDl(f, false) }, LinearLayout.LayoutParams(0, -2, 1f).also { it.rightMargin = dp(6) })
+                row.addView(btn("Chia sẻ") { openDl(f, true) }, LinearLayout.LayoutParams(0, -2, 1f).also { it.rightMargin = dp(6) })
+                row.addView(btn("Xoá") {
+                    AlertDialog.Builder(this).setTitle("Xoá tệp?").setMessage("${f.name} (${sz(f.length())}) sẽ bị xoá khỏi máy và không khôi phục được.")
+                        .setPositiveButton("Xoá") { _, _ ->
+                            val ok = f.delete()
+                            Toast.makeText(this, if (ok) "Đã xoá" else "Không xoá được", Toast.LENGTH_SHORT).show()
+                            buildDown()
+                        }.setNegativeButton("Giữ lại", null).show()
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                c.addView(row)
+                listBox.addView(c)
+            }
+            if (l.size > 150) listBox.addView(tv("Chỉ hiện 150 tệp đầu, hãy dùng ô tìm kiếm để thu hẹp.", 12f, false, mut))
+        }
+        q.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(s: android.text.Editable?) { dlQuery = s?.toString() ?: ""; refill() }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
+        val hs = HorizontalScrollView(this)
+        hs.addView(typeRow)
+        hs.isHorizontalScrollBarEnabled = false
+        top.addView(hs, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+        top.addView(sortRow, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+        ll.addView(top)
+        ll.addView(listBox)
+        refill()
+    }
+
+    private fun openDl(f: java.io.File, share: Boolean) {
+        try {
+            val uri = FileShare.uriFor(f)
+            val i = if (share) Intent(Intent.ACTION_SEND).setType(FileShare.mime(f)).putExtra(Intent.EXTRA_STREAM, uri)
+            else Intent(Intent.ACTION_VIEW).setDataAndType(uri, FileShare.mime(f))
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(if (share) Intent.createChooser(i, "Chia sẻ").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) else i)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Không có app nào mở được tệp này", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun refresh() {
         when (tab) {
             0 -> buildTime()
             1 -> buildFocus()
             2 -> buildHealth()
+            8 -> buildDown()
         }
     }
 
