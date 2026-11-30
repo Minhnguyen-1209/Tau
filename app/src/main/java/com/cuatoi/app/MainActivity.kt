@@ -433,8 +433,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(v: WebView?, url: String?) { applyWebMode() }
         }
         w.setBackgroundColor(cream)
-        val html = assets.open("cuatoi.html").bufferedReader().use { it.readText() }
-        w.loadDataWithBaseURL("https://tau.app/", html, "text/html", "utf-8", null)
+        loadWeb(w)
         return w
     }
 
@@ -470,10 +469,7 @@ class MainActivity : Activity() {
         w.webViewClient = WebViewClient()
         w.setBackgroundColor(Color.TRANSPARENT)
         w.addJavascriptInterface(GameBridge(), "TauGame")
-        val pet = assets.open("pet.js").bufferedReader().use { it.readText() }
-        val html = assets.open("games.html").bufferedReader().use { it.readText() }
-            .replace("<script src=\"pet.js\"></script>", "<script>" + pet + "</script>")
-        w.loadDataWithBaseURL("https://tau.app/games/", html, "text/html", "utf-8", null)
+        loadGames(w)
         return w
     }
 
@@ -484,8 +480,7 @@ class MainActivity : Activity() {
         w.settings.domStorageEnabled = true
         w.webViewClient = WebViewClient()
         w.setBackgroundColor(Color.TRANSPARENT)
-        val html = assets.open("science.html").bufferedReader().use { it.readText() }
-        w.loadDataWithBaseURL("https://tau.app/sci/", html, "text/html", "utf-8", null)
+        loadSci(w)
         return w
     }
 
@@ -497,9 +492,58 @@ class MainActivity : Activity() {
         w.addJavascriptInterface(Bridge2(), "TauApp")
         w.webViewClient = WebViewClient()
         w.setBackgroundColor(Color.TRANSPARENT)
+        loadWell(w)
+        return w
+    }
+
+    private fun loadWeb(w: WebView) {
+        val html = assets.open("cuatoi.html").bufferedReader().use { it.readText() }
+        w.loadDataWithBaseURL("https://tau.app/", html, "text/html", "utf-8", null)
+    }
+
+    private fun loadGames(w: WebView) {
+        val pet = assets.open("pet.js").bufferedReader().use { it.readText() }
+        val html = assets.open("games.html").bufferedReader().use { it.readText() }
+            .replace("<script src=\"pet.js\"></script>", "<script>" + pet + "</script>")
+        w.loadDataWithBaseURL("https://tau.app/games/", html, "text/html", "utf-8", null)
+    }
+
+    private fun loadSci(w: WebView) {
+        val html = assets.open("science.html").bufferedReader().use { it.readText() }
+        w.loadDataWithBaseURL("https://tau.app/sci/", html, "text/html", "utf-8", null)
+    }
+
+    private fun loadWell(w: WebView) {
         val html = assets.open("wellbeing.html").bufferedReader().use { it.readText() }
         w.loadDataWithBaseURL("https://tau.app/well/", html, "text/html", "utf-8", null)
-        return w
+    }
+
+    private var webReleased = false
+
+    /** Khi Tau ra nền, giải phóng nội dung 4 trang web để tiến trình nhẹ đi, ít bị hệ thống tắt vì thiếu RAM. */
+    override fun onStop() {
+        super.onStop()
+        if (webReleased) return
+        webReleased = true
+        for (w in listOf(web, gameWeb, wellWeb, sciWeb)) {
+            try {
+                w.loadUrl("about:blank")
+                w.clearHistory()
+                w.freeMemory()
+            } catch (e: Exception) {
+            }
+        }
+        Store.dbg(this, "Tau ra nền: đã giải phóng bộ nhớ trang web")
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!webReleased) return
+        webReleased = false
+        loadWeb(web)
+        loadGames(gameWeb)
+        loadWell(wellWeb)
+        loadSci(sciWeb)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
