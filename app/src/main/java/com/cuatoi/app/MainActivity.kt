@@ -1836,7 +1836,7 @@ class MainActivity : Activity() {
             buildSettings()
         })
 
-        val dg = foldCard(ll, "Chẩn đoán")
+        val dg = foldCard(ll, "Nhật ký app")
         val slog = Store.p(this).getString("svc_log", null)
         if (slog != null) dg.addView(tv("Nhật ký:\n$slog", 11f, false, mut))
         val lastPkg = Store.p(this).getString("last_pkg", null)
