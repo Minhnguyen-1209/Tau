@@ -71,6 +71,8 @@ class MonitorService : Service() {
     private var sysAt = 0L
     private val launchable = HashMap<String, Boolean>()
     private var lastBeat = 0L
+    private var lastTickAt = 0L
+    private var lastVis = ""
     private var lastState = ""
     private var demoUntil = 0L
 
@@ -122,6 +124,7 @@ class MonitorService : Service() {
         super.onCreate()
         inst = this
         Store.logSvc(this, "bộ theo dõi khởi động (pid ${Process.myPid()})")
+        Store.dbg(this, "DỊCH VỤ KHỞI ĐỘNG pid ${Process.myPid()}")
         try {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(NotificationChannel("tau_keep", "Bộ theo dõi Tau", NotificationManager.IMPORTANCE_MIN))
@@ -174,6 +177,7 @@ class MonitorService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         Store.logSvc(this, "Tau bị vuốt khỏi đa nhiệm")
+        Store.dbg(this, "Tau bị vuốt khỏi đa nhiệm")
         super.onTaskRemoved(rootIntent)
     }
 
@@ -181,6 +185,7 @@ class MonitorService : Service() {
         running = false
         inst = null
         Store.logSvc(this, "bộ theo dõi bị huỷ")
+        Store.dbg(this, "DỊCH VỤ BỊ HUỶ")
         h.removeCallbacks(loop)
         unmute()
         removePill()
@@ -213,7 +218,9 @@ class MonitorService : Service() {
             2, 23, 24 -> act.remove(k)
             16, 17, 26 -> act.clear()
         }
-        fg = act.lastOrNull()?.substringBefore('/') ?: ""
+        val nf = act.lastOrNull()?.substringBefore('/') ?: ""
+        if (nf != fg) Store.dbg(this, "fg: '$fg' -> '$nf' (sự kiện $type ${cls.substringAfterLast('.')})")
+        fg = nf
     }
 
     private fun usm(): UsageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
@@ -314,6 +321,7 @@ class MonitorService : Service() {
 
     private fun setCurrent(p: String) {
         if (p == current) return
+        Store.dbg(this, "app hiện tại: '$current' -> '$p'")
         gates[current]?.leave()
         current = p
         entPkg = ""
@@ -402,6 +410,8 @@ class MonitorService : Service() {
     /* ---------- Vòng lặp chính ---------- */
     private fun tick() {
         val now = System.currentTimeMillis()
+        if (lastTickAt > 0L && now - lastTickAt > 2500L) Store.dbg(this, "vòng lặp bị đứng ${(now - lastTickAt) / 1000.0}s")
+        lastTickAt = now
         if (now - lastBeat >= 2000L) {
             lastBeat = now
             Store.p(this).edit().putLong("mon_beat", now).apply()
@@ -458,7 +468,16 @@ class MonitorService : Service() {
         val st = if (fgOk) g.step(now, reason != 0, on) else g.hold()
         val prevPh = lastPh[pkg]
         if (st.phase == Gate.Phase.COUNTDOWN && prevPh != Gate.Phase.COUNTDOWN) Store.blkAdd(this, pkg)
+        if (prevPh != st.phase) Store.dbg(this, "$pkg: ${prevPh ?: "-"} -> ${st.phase} (lý do $reason, fgOk=$fgOk)")
         lastPh[pkg] = st.phase
+        val br = blockRoot
+        if (br != null) {
+            val vis = "${br.isAttachedToWindow}/${br.windowVisibility}/${br.isShown}"
+            if (vis != lastVis) {
+                lastVis = vis
+                Store.dbg(this, "cửa sổ chặn gắn/hiển thị/thấy = $vis")
+            }
+        }
         warnLong(pkg, now)
         when (st.phase) {
             Gate.Phase.FREE -> {
@@ -760,6 +779,7 @@ class MonitorService : Service() {
             wm().addView(v, blockParams())
             blockRoot = v
             blockPkg = pkg
+            Store.dbg(this, "hiện màn hình chặn $pkg lý do $reason")
         } catch (t: Throwable) {
             Store.setErr(this, "Không hiện được màn hình chặn: $t")
             cdView = null
@@ -769,6 +789,7 @@ class MonitorService : Service() {
 
     private fun hideBlock() {
         val v = blockRoot ?: return
+        Store.dbg(this, "ẩn màn hình chặn (từ dòng ${Throwable().stackTrace.getOrNull(1)?.lineNumber})")
         try {
             wm().removeView(v)
         } catch (e: Exception) {
@@ -857,6 +878,7 @@ class MonitorService : Service() {
     private fun hidePillNow() {
         pillHideAt = 0L
         val v = pill ?: return
+        if (v.visibility != View.GONE) Store.dbg(this, "ẩn ô thời gian (dòng ${Throwable().stackTrace.getOrNull(1)?.lineNumber})")
         if (v.visibility != View.GONE) v.visibility = View.GONE
     }
 

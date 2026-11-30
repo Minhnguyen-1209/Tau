@@ -261,6 +261,29 @@ object Store {
         p(c).edit().putString("svc_log", lines.joinToString("\n")).apply()
     }
 
+    private val dbgBuf = ArrayList<String>()
+
+    /** Nhật ký chi tiết cho việc chặn/ô thời gian (giữ 120 dòng cuối, lưu lại để xem sau khi dịch vụ bị tắt). */
+    @Synchronized
+    fun dbg(c: Context, msg: String) {
+        if (dbgBuf.isEmpty()) {
+            val old = p(c).getString("dbg_log", "") ?: ""
+            dbgBuf.addAll(old.split("\n").filter { it.isNotEmpty() })
+        }
+        val t = System.currentTimeMillis()
+        dbgBuf.add(T.hms(t) + "." + (t % 1000).toString().padStart(3, '0') + " " + msg)
+        while (dbgBuf.size > 120) dbgBuf.removeAt(0)
+        p(c).edit().putString("dbg_log", dbgBuf.joinToString("\n")).apply()
+    }
+
+    @Synchronized
+    fun dbgClear(c: Context) {
+        dbgBuf.clear()
+        p(c).edit().remove("dbg_log").apply()
+    }
+
+    fun dbgText(c: Context): String = p(c).getString("dbg_log", "") ?: ""
+
     /** Lưu chi tiết từng khung 30 phút của một ngày, giữ 3 tuần. */
     fun saveSlots(c: Context, key: String, sl: Array<HashMap<String, Long>>) {
         val o = JSONObject()

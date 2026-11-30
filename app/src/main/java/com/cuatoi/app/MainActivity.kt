@@ -1858,6 +1858,17 @@ class MainActivity : Activity() {
                 }
             }.start()
         })
+        val dl = Store.dbgText(this)
+        dg.addView(tv("Nhật ký chặn (mới nhất ở dưới):\n" + (if (dl.isEmpty()) "(trống)" else dl.split("\n").takeLast(40).joinToString("\n")), 10f, false, mut))
+        dg.addView(btn("Sao chép nhật ký chặn") {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("tau", Store.dbgText(this)))
+            Toast.makeText(this, "Đã sao chép, dán vào tin nhắn gửi mình", Toast.LENGTH_LONG).show()
+        })
+        dg.addView(btn("Xoá nhật ký chặn") {
+            Store.dbgClear(this)
+            buildSettings()
+        })
         dg.addView(btn("Hiện thử ô thời gian") {
             val svc = MonitorService.inst
             if (svc == null) {
