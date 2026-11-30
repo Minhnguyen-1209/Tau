@@ -121,7 +121,7 @@ class MonitorService : Service() {
         }
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    override fun onBind(intent: Intent?): IBinder? = android.os.Binder()
 
     override fun onCreate() {
         super.onCreate()
@@ -150,6 +150,7 @@ class MonitorService : Service() {
                 .setOngoing(true)
                 .build()
             startForeground(77, n)
+            startGuard()
         } catch (t: Throwable) {
             Store.logSvc(this, "giữ chạy nền: lỗi ${t.javaClass.simpleName}")
         }
@@ -199,6 +200,10 @@ class MonitorService : Service() {
         inst = null
         Store.logSvc(this, "bộ theo dõi bị huỷ")
         Store.dbg(this, "DỊCH VỤ BỊ HUỶ")
+        try {
+            if (guardBound) unbindService(guardConn)
+        } catch (t: Throwable) {
+        }
         h.removeCallbacks(loop)
         unmute()
         removePill()
@@ -365,6 +370,27 @@ class MonitorService : Service() {
         6 -> "treo (ANR)"; 7 -> "lỗi khởi tạo"; 8 -> "đổi quyền"; 9 -> "dùng tài nguyên quá mức"
         10 -> "người dùng yêu cầu"; 11 -> "người dùng buộc dừng"; 12 -> "phụ thuộc chết"; 14 -> "BỊ ĐÓNG BĂNG"
         else -> "khác($r)"
+    }
+
+    private var guardBound = false
+    private val guardConn = object : android.content.ServiceConnection {
+        override fun onServiceConnected(name: android.content.ComponentName?, service: IBinder?) {}
+        override fun onServiceDisconnected(name: android.content.ComponentName?) {
+            guardBound = false
+            Store.dbg(this@MonitorService, "canh gác bị tắt, bật lại")
+            startGuard()
+        }
+    }
+
+    /** Bật tiến trình canh gác (tiến trình riêng, bật lại bộ theo dõi ngay khi nó bị hệ thống tắt). */
+    private fun startGuard() {
+        try {
+            val i = Intent(this, GuardService::class.java)
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+            if (!guardBound) guardBound = bindService(i, guardConn, Context.BIND_AUTO_CREATE)
+        } catch (t: Throwable) {
+            Store.dbg(this, "không bật được canh gác: $t")
+        }
     }
 
     /** Ghi lý do các lần app bị hệ thống tắt gần đây (Android 11 trở lên). */

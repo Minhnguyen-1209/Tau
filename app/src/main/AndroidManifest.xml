@@ -65,6 +65,16 @@
                 android:value="Theo dõi thời gian dùng app để nhắc nhở và chặn app khi hết giới hạn" />
         </service>
 
+        <service
+            android:name=".GuardService"
+            android:exported="false"
+            android:process=":guard"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Canh giữ bộ theo dõi, bật lại ngay khi bị hệ thống tắt" />
+        </service>
+
         <receiver
             android:name=".HealthReceiver"
             android:exported="false" />
