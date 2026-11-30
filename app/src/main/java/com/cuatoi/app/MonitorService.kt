@@ -73,6 +73,7 @@ class MonitorService : Service() {
     private val launchable = HashMap<String, Boolean>()
     private var lastBeat = 0L
     private var lastTickAt = 0L
+    private var lastMemAt = 0L
     private var lastVis = ""
     private var lastState = ""
     private var demoUntil = 0L
@@ -470,6 +471,17 @@ class MonitorService : Service() {
         val now = System.currentTimeMillis()
         if (lastTickAt > 0L && now - lastTickAt > 2500L) Store.dbg(this, "vòng lặp bị đứng ${(now - lastTickAt) / 1000.0}s")
         lastTickAt = now
+        if (now - lastMemAt >= 10000L) {
+            lastMemAt = now
+            try {
+                val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                val mi = ActivityManager.MemoryInfo()
+                am.getMemoryInfo(mi)
+                val pm = am.getProcessMemoryInfo(intArrayOf(Process.myPid()))[0]
+                Store.dbg(this, "RAM: Tau ${pm.totalPss / 1024}MB (heap java ${(Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1048576}MB) · máy còn ${mi.availMem / 1048576}MB / ${mi.totalMem / 1048576}MB, ngưỡng ${mi.threshold / 1048576}MB, ${if (mi.lowMemory) "ĐANG THIẾU RAM" else "ổn"}")
+            } catch (t: Throwable) {
+            }
+        }
         if (now - lastBeat >= 2000L) {
             lastBeat = now
             Store.p(this).edit().putLong("mon_beat", now).apply()

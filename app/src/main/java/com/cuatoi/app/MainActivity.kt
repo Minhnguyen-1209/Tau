@@ -534,13 +534,24 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
             }
         }
-        Store.dbg(this, "Tau ra nền: đã huỷ 4 trang web")
+        // Bỏ luôn danh sách app cùng biểu tượng (rất nặng) và các màn hình đã dựng; mở lại sẽ dựng lại.
+        apps = emptyList()
+        appMap = emptyMap()
+        for (l in listOf(lTime, lFocus, lHealth, lDown, lSet)) {
+            try {
+                l.removeAllViews()
+            } catch (e: Exception) {
+            }
+        }
+        Store.dbg(this, "Tau ra nền: đã huỷ 4 trang web và danh sách app")
     }
 
     override fun onStart() {
         super.onStart()
         if (!webReleased) return
         webReleased = false
+        loadApps()
+        refresh()
         val c = contentF ?: return
         web = makeWeb()
         c.addView(web, FrameLayout.LayoutParams(-1, -1))
