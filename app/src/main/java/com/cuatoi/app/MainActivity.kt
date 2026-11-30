@@ -518,6 +518,7 @@ class MainActivity : Activity() {
         w.loadDataWithBaseURL("https://tau.app/well/", html, "text/html", "utf-8", null)
     }
 
+    private var contentF: FrameLayout? = null
     private var webReleased = false
 
     /** Khi Tau ra nền, giải phóng nội dung 4 trang web để tiến trình nhẹ đi, ít bị hệ thống tắt vì thiếu RAM. */
@@ -527,23 +528,29 @@ class MainActivity : Activity() {
         webReleased = true
         for (w in listOf(web, gameWeb, wellWeb, sciWeb)) {
             try {
+                (w.parent as? android.view.ViewGroup)?.removeView(w)
                 w.loadUrl("about:blank")
-                w.clearHistory()
-                w.freeMemory()
+                w.destroy()
             } catch (e: Exception) {
             }
         }
-        Store.dbg(this, "Tau ra nền: đã giải phóng bộ nhớ trang web")
+        Store.dbg(this, "Tau ra nền: đã huỷ 4 trang web")
     }
 
     override fun onStart() {
         super.onStart()
         if (!webReleased) return
         webReleased = false
-        loadWeb(web)
-        loadGames(gameWeb)
-        loadWell(wellWeb)
-        loadSci(sciWeb)
+        val c = contentF ?: return
+        web = makeWeb()
+        c.addView(web, FrameLayout.LayoutParams(-1, -1))
+        gameWeb = makeGames()
+        c.addView(gameWeb, FrameLayout.LayoutParams(-1, -1))
+        wellWeb = makeWell()
+        c.addView(wellWeb, FrameLayout.LayoutParams(-1, -1))
+        sciWeb = makeSci()
+        c.addView(sciWeb, FrameLayout.LayoutParams(-1, -1))
+        showTab(tab)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -599,6 +606,7 @@ class MainActivity : Activity() {
         chrome.add(subRow)
 
         val content = FrameLayout(this)
+        contentF = content
         col.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val p1 = scrollPage()
