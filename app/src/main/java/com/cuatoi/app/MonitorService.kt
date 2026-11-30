@@ -112,6 +112,7 @@ class MonitorService : Service() {
                 tick()
             } catch (t: Throwable) {
                 Store.setErr(this@MonitorService, t.toString())
+                Store.dbg(this@MonitorService, "LỖI vòng lặp: ${t.javaClass.simpleName} ${t.message} @${t.stackTrace.firstOrNull()?.lineNumber}")
                 pillState("lỗi: ${t.javaClass.simpleName} ${t.message}")
             }
             if (running) h.postDelayed(this, if (blockRoot != null || current.isNotEmpty()) 250L else 500L)
@@ -219,13 +220,24 @@ class MonitorService : Service() {
             16, 17, 26 -> act.clear()
         }
         val nf = act.lastOrNull()?.substringBefore('/') ?: ""
-        if (nf != fg) Store.dbg(this, "fg: '$fg' -> '$nf' (sự kiện $type ${cls.substringAfterLast('.')})")
+        if (nf != fg && !seeding) Store.dbg(this, "fg: '$fg' -> '$nf' (sự kiện $type ${cls.substringAfterLast('.')})")
         fg = nf
     }
 
     private fun usm(): UsageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
 
+    private var seeding = false
+
     private fun seed(now: Long) {
+        seeding = true
+        try {
+            seed2(now)
+        } finally {
+            seeding = false
+        }
+    }
+
+    private fun seed2(now: Long) {
         if (!Usage.hasAccess(this)) return
         val ev = usm().queryEvents(now - 30 * 60000L, now) ?: return
         val e = UsageEvents.Event()
@@ -336,6 +348,16 @@ class MonitorService : Service() {
 
     private fun gate(pkg: String): Gate = gates.getOrPut(pkg) { Gate() }
 
+    /** Một bước phụ bị lỗi không được làm hỏng việc chặn/hiện ô thời gian. */
+    private fun safe(name: String, f: () -> Unit) {
+        try {
+            f()
+        } catch (t: Throwable) {
+            Store.setErr(this, "$name: $t")
+            Store.dbg(this, "LỖI $name: ${t.javaClass.simpleName} ${t.message}")
+        }
+    }
+
     private fun screenOn(): Boolean {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
@@ -416,10 +438,14 @@ class MonitorService : Service() {
             lastBeat = now
             Store.p(this).edit().putLong("mon_beat", now).apply()
         }
-        poll(now)
-        applyForeground(now)
-        checkGoal(now)
-        housekeeping(now)
+        val t0 = System.nanoTime()
+        safe("poll") { poll(now) }
+        val t1 = System.nanoTime()
+        safe("applyForeground") { applyForeground(now) }
+        safe("checkGoal") { checkGoal(now) }
+        safe("housekeeping") { housekeeping(now) }
+        val dt = (System.nanoTime() - t0) / 1000000L
+        if (dt > 400L) Store.dbg(this, "vòng lặp chậm ${dt}ms (poll ${(t1 - t0) / 1000000L}ms)")
         val fe = Store.focusEnd(this)
         if (fe > 0L && now >= fe) {
             Store.focusFinish(this, fe)
@@ -459,7 +485,10 @@ class MonitorService : Service() {
             pillState("ẩn: màn hình đang tắt hoặc khoá")
             return
         }
+        val tr = System.nanoTime()
         val reason = reasonFor(pkg, now)
+        val trd = (System.nanoTime() - tr) / 1000000L
+        if (trd > 300L) Store.dbg(this, "tính số liệu chậm ${trd}ms")
         val g = gate(pkg)
         g.countdownMs = Store.waitSec(this) * 1000L
         g.unlockMs = Store.openSec(this) * 1000L

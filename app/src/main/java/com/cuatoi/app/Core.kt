@@ -272,7 +272,7 @@ object Store {
         }
         val t = System.currentTimeMillis()
         dbgBuf.add(T.hms(t) + "." + (t % 1000).toString().padStart(3, '0') + " " + msg)
-        while (dbgBuf.size > 120) dbgBuf.removeAt(0)
+        while (dbgBuf.size > 250) dbgBuf.removeAt(0)
         p(c).edit().putString("dbg_log", dbgBuf.joinToString("\n")).apply()
     }
 
