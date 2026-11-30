@@ -1,6 +1,7 @@
 package com.cuatoi.app
 
 import android.app.KeyguardManager
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -126,6 +127,16 @@ class MonitorService : Service() {
         inst = this
         Store.logSvc(this, "bộ theo dõi khởi động (pid ${Process.myPid()})")
         Store.dbg(this, "DỊCH VỤ KHỞI ĐỘNG pid ${Process.myPid()}")
+        logExits()
+        val prevH = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { th, ex ->
+            try {
+                val st = ex.stackTrace.take(6).joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber }
+                Store.dbg(this, "SẬP APP ở luồng ${th.name}: $ex | $st")
+            } catch (e: Throwable) {
+            }
+            prevH?.uncaughtException(th, ex)
+        }
         try {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(NotificationChannel("tau_keep", "Bộ theo dõi Tau", NotificationManager.IMPORTANCE_MIN))
@@ -347,6 +358,31 @@ class MonitorService : Service() {
     }
 
     private fun gate(pkg: String): Gate = gates.getOrPut(pkg) { Gate() }
+
+    private fun exitName(r: Int) = when (r) {
+        1 -> "tự thoát"; 2 -> "bị tín hiệu kill"; 3 -> "THIẾU RAM"; 4 -> "SẬP (crash)"; 5 -> "SẬP native"
+        6 -> "treo (ANR)"; 7 -> "lỗi khởi tạo"; 8 -> "đổi quyền"; 9 -> "dùng tài nguyên quá mức"
+        10 -> "người dùng yêu cầu"; 11 -> "người dùng buộc dừng"; 12 -> "phụ thuộc chết"; 14 -> "BỊ ĐÓNG BĂNG"
+        else -> "khác($r)"
+    }
+
+    /** Ghi lý do các lần app bị hệ thống tắt gần đây (Android 11 trở lên). */
+    private fun logExits() {
+        if (Build.VERSION.SDK_INT < 30) return
+        try {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val lastLogged = Store.p(this).getLong("exit_logged", 0L)
+            var maxT = lastLogged
+            for (x in am.getHistoricalProcessExitReasons(packageName, 0, 6)) {
+                if (x.timestamp <= lastLogged) continue
+                if (x.timestamp > maxT) maxT = x.timestamp
+                Store.dbg(this, "Lần tắt trước (pid ${x.pid}, lúc ${T.hms(x.timestamp)}): lý do ${exitName(x.reason)}, ${x.description ?: ""}, trạng thái ${x.status}, mức ${x.importance}")
+            }
+            Store.p(this).edit().putLong("exit_logged", maxT).apply()
+        } catch (t: Throwable) {
+            Store.dbg(this, "không đọc được lý do tắt: $t")
+        }
+    }
 
     /** Một bước phụ bị lỗi không được làm hỏng việc chặn/hiện ô thời gian. */
     private fun safe(name: String, f: () -> Unit) {
