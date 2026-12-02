@@ -338,10 +338,12 @@ class MainActivity : Activity() {
         l.orientation = LinearLayout.VERTICAL
         val g = GradientDrawable()
         g.setColor(Color.WHITE)
-        g.setStroke(dp(1), line)
-        g.cornerRadius = dp(18).toFloat()
+        g.setStroke(dp(1), Color.parseColor("#F0DED2"))
+        g.cornerRadius = dp(20).toFloat()
         l.background = g
-        l.setPadding(dp(16), dp(14), dp(16), dp(14))
+        l.clipToOutline = true
+        l.elevation = dp(2).toFloat()
+        l.setPadding(dp(18), dp(16), dp(18), dp(16))
         val lp = LinearLayout.LayoutParams(-1, -2)
         lp.bottomMargin = dp(12)
         l.layoutParams = lp
@@ -354,14 +356,14 @@ class MainActivity : Activity() {
         b.isAllCaps = false
         b.setTextColor(Color.WHITE)
         b.stateListAnimator = null
-        val g = GradientDrawable()
-        g.setColor(deep)
-        g.cornerRadius = dp(12).toFloat()
+        val g = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(orange, deep))
+        g.cornerRadius = dp(14).toFloat()
         b.background = g
-        b.textSize = 13f
+        b.elevation = dp(2).toFloat()
+        b.textSize = 14f
         b.minHeight = 0
         b.minimumHeight = 0
-        b.setPadding(dp(14), dp(9), dp(14), dp(9))
+        b.setPadding(dp(16), dp(10), dp(16), dp(10))
         b.setOnClickListener { f() }
         val lp = LinearLayout.LayoutParams(-2, -2)
         lp.topMargin = dp(8)
@@ -377,8 +379,10 @@ class MainActivity : Activity() {
         b.stateListAnimator = null
         val g = GradientDrawable()
         g.cornerRadius = dp(18).toFloat()
-        g.setColor(if (sel) deep else Color.parseColor("#F1E8E0"))
+        g.setColor(if (sel) orange else Color.parseColor("#F4EAE2"))
+        if (sel) g.setStroke(dp(1), Color.parseColor("#E65F15"))
         b.background = g
+        b.elevation = if (sel) dp(2).toFloat() else 0f
         b.textSize = 13f
         b.minHeight = 0
         b.minimumHeight = 0
@@ -418,7 +422,10 @@ class MainActivity : Activity() {
         val s = ScrollView(this)
         val l = LinearLayout(this)
         l.orientation = LinearLayout.VERTICAL
-        l.setPadding(dp(16), dp(4), dp(16), dp(24))
+        l.setPadding(dp(16), dp(8), dp(16), dp(28))
+        l.setBackgroundColor(cream)
+        s.setBackgroundColor(cream)
+        s.overScrollMode = View.OVER_SCROLL_NEVER
         s.addView(l)
         return Pair(s, l)
     }
@@ -583,7 +590,7 @@ class MainActivity : Activity() {
         val top = LinearLayout(this)
         top.orientation = LinearLayout.HORIZONTAL
         top.gravity = Gravity.CENTER_VERTICAL
-        top.setPadding(dp(16), dp(10), dp(16), dp(4))
+        top.setPadding(dp(18), dp(12), dp(18), dp(8))
         val logo = ImageView(this)
         logo.setImageResource(R.drawable.tau_logo)
         logo.outlineProvider = object : ViewOutlineProvider() {
