@@ -21,6 +21,17 @@ class Gate(var countdownMs: Long = 15000L, var unlockMs: Long = 60000L) {
     private var freeAcc = 0L
     private var prev = State(Phase.FREE, 0L)
 
+    /** Thời gian mở khoá còn lại (để lưu lại phòng khi dịch vụ bị hệ thống tắt giữa chừng). */
+    fun unlockLeft(): Long = unLeft
+
+    /** Khôi phục giờ mở khoá còn lại sau khi dịch vụ được bật lại. */
+    fun restoreUnlock(ms: Long) {
+        if (ms > 0L) {
+            unLeft = ms
+            prev = State(Phase.UNLOCKED, ms)
+        }
+    }
+
     /** Người dùng rời app bị chặn: huỷ lượt đếm ngược đang chạy. Giờ mở khoá còn lại được giữ nguyên. */
     fun leave() {
         cdLeft = -1L

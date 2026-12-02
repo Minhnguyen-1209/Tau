@@ -311,7 +311,7 @@ class MonitorService : Service() {
             return
         }
         emptySince = 0L
-        if (pkg == packageName && BlockActivity.resumed && current.isNotEmpty()) {
+        if (pkg == packageName && BlockActivity.inst != null && current.isNotEmpty()) {
             // Trang chặn của Tau đang ở trước app bị chặn: vẫn tính là đang ở app đó
             wantPkg = current
             return
@@ -370,7 +370,44 @@ class MonitorService : Service() {
         if (p.isEmpty()) hidePill()
     }
 
-    private fun gate(pkg: String): Gate = gates.getOrPut(pkg) { Gate() }
+    private fun gate(pkg: String): Gate = gates.getOrPut(pkg) {
+        val g = Gate()
+        try {
+            val p = Store.p(this)
+            val ms = p.getLong("unl_ms_$pkg", 0L)
+            val t = p.getLong("unl_t_$pkg", 0L)
+            if (ms > 0L && System.currentTimeMillis() - t < 10 * 60000L) {
+                g.restoreUnlock(ms)
+                Store.dbg(this, "khôi phục giờ mở khoá $pkg còn ${ms / 1000}s")
+            }
+        } catch (e: Exception) {
+        }
+        g
+    }
+
+    private var unlSaveAt = 0L
+
+    /** Lưu giờ mở khoá còn lại (mỗi giây một lần) để bị tắt giữa chừng cũng không mất. */
+    private fun saveUnlock(pkg: String, g: Gate, now: Long) {
+        val left = g.unlockLeft()
+        if (left <= 0L) {
+            val p = Store.p(this)
+            if (p.getLong("unl_ms_$pkg", 0L) != 0L) p.edit().remove("unl_ms_$pkg").remove("unl_t_$pkg").apply()
+            return
+        }
+        if (now - unlSaveAt < 1000L) return
+        unlSaveAt = now
+        Store.p(this).edit().putLong("unl_ms_$pkg", left).putLong("unl_t_$pkg", now).apply()
+    }
+
+    private fun launchApp(pkg: String) {
+        try {
+            val i = packageManager.getLaunchIntentForPackage(pkg) ?: return
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            startActivity(i)
+        } catch (t: Throwable) {
+        }
+    }
 
     private fun exitName(r: Int) = when (r) {
         1 -> "tự thoát"; 2 -> "bị tín hiệu kill"; 3 -> "THIẾU RAM"; 4 -> "SẬP (crash)"; 5 -> "SẬP native"
@@ -576,6 +613,7 @@ class MonitorService : Service() {
         // Khi chưa chắc app còn ở trên màn hình (đang ở đa nhiệm, màn hình chính, app khác thoáng qua)
         // thì đứng im, không cho đồng hồ đếm ngược hoặc giờ mở khoá chạy.
         val st = if (fgOk) g.step(now, reason != 0, on) else g.hold()
+        saveUnlock(pkg, g, now)
         val prevPh = lastPh[pkg]
         if (st.phase == Gate.Phase.COUNTDOWN && prevPh != Gate.Phase.COUNTDOWN) Store.blkAdd(this, pkg)
         if (prevPh != st.phase) Store.dbg(this, "$pkg: ${prevPh ?: "-"} -> ${st.phase} (lý do $reason, fgOk=$fgOk)")
@@ -615,7 +653,8 @@ class MonitorService : Service() {
                         goHome()
                     }
                 } else {
-                    if (BlockActivity.resumed) {
+                    if (BlockActivity.inst != null) {
+                        // Trang chặn của Tau đã lên: bỏ lớp phủ để hai cái không giành nhau
                         removeOverlayOnly()
                     } else {
                         showBlock(pkg, reason)
@@ -627,7 +666,9 @@ class MonitorService : Service() {
                 }
             }
             Gate.Phase.UNLOCKED -> {
+                val hadAct = BlockActivity.inst != null
                 hideBlock()
+                if (hadAct) launchApp(pkg)
                 unmute()
                 if (canDraw()) showPill("Khoá lại sau ${(st.leftMs + 999L) / 1000L}s")
                 pillState("đang mở khoá ${MonitorService.fmtSec(Store.openSec(this))} cho $pkg")
@@ -918,7 +959,7 @@ class MonitorService : Service() {
     private fun showBlock(pkg: String, reason: Int) {
         val cur = blockRoot
         if (cur != null && blockPkg == pkg && cur.isAttachedToWindow) return
-        hideBlock()
+        removeOverlayOnly()
         hidePillNow()
         try {
             val v = buildBlock(pkg, reason)
