@@ -338,8 +338,8 @@ class MainActivity : Activity() {
         l.orientation = LinearLayout.VERTICAL
         val g = GradientDrawable()
         g.setColor(Color.WHITE)
-        g.setStroke(dp(1), Color.parseColor("#F0DED2"))
-        g.cornerRadius = dp(20).toFloat()
+        g.setStroke(dp(1), Color.parseColor("#EDE2D8"))
+        g.cornerRadius = dp(22).toFloat()
         l.background = g
         l.clipToOutline = true
         l.elevation = dp(2).toFloat()
@@ -422,7 +422,7 @@ class MainActivity : Activity() {
         val s = ScrollView(this)
         val l = LinearLayout(this)
         l.orientation = LinearLayout.VERTICAL
-        l.setPadding(dp(16), dp(8), dp(16), dp(28))
+        l.setPadding(dp(18), dp(12), dp(18), dp(32))
         l.setBackgroundColor(cream)
         s.setBackgroundColor(cream)
         s.overScrollMode = View.OVER_SCROLL_NEVER
@@ -658,15 +658,19 @@ class MainActivity : Activity() {
 
         val nav = LinearLayout(this)
         nav.setBackgroundColor(Color.WHITE)
-        val names = arrayOf("Thời gian", "Cá nhân", "Học tập")
+        nav.setPadding(dp(8), dp(6), dp(8), dp(6))
+        val names = arrayOf("◷\\nThời gian", "♡\\nCá nhân", "⌘\\nHọc tập")
         navItems = Array(3) { g ->
             val t = TextView(this)
             t.text = names[g]
             t.gravity = Gravity.CENTER
-            t.textSize = 13f
-            t.setPadding(0, dp(13), 0, dp(13))
+            t.textSize = 12f
+            t.setLineSpacing(0f, 0.95f)
+            t.setPadding(0, dp(8), 0, dp(8))
+            t.minHeight = dp(48)
+            t.background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.TRANSPARENT) }
             t.setOnClickListener { showTab(lastPage[g]) }
-            nav.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+            nav.addView(t, LinearLayout.LayoutParams(0, -2, 1f).also { it.leftMargin = dp(3); it.rightMargin = dp(3) })
             t
         }
         val navWrap = LinearLayout(this)
@@ -757,6 +761,10 @@ class MainActivity : Activity() {
         for (k in 0 until 3) {
             navItems[k].setTextColor(if (k == g && i != 9) deep else mut)
             navItems[k].typeface = if (k == g && i != 9) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            navItems[k].background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(if (k == g && i != 9) Color.parseColor("#FFF0E5") else Color.TRANSPARENT)
+            }
         }
         refresh()
     }
