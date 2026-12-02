@@ -117,7 +117,7 @@ class MainActivity : Activity() {
     private val line = Color.parseColor("#EFE6DE")
     private val folds = HashMap<String, Boolean>()
     private val groupPages = arrayOf(intArrayOf(0, 1, 2), intArrayOf(5, 3, 4, 8), intArrayOf(7, 6))
-    private val groupNames = arrayOf(arrayOf("Thời gian", "Tập trung", "Nhắc nhở"), arrayOf("Bản thân", "Tiền & ghi chú", "Trò chơi", "Tệp & máy"), arrayOf("Tiếng Anh", "Toán Lý"))
+    private val groupNames = arrayOf(arrayOf("Màn hình", "Tập trung", "Nhắc việc"), arrayOf("Sức khỏe", "Ghi chú", "Giải trí", "Thiết bị"), arrayOf("Tiếng Anh", "Toán & Lý"))
     private val lastPage = intArrayOf(0, 5, 7)
     private lateinit var subRow: LinearLayout
     private lateinit var hdrStatus: TextView
@@ -651,7 +651,7 @@ class MainActivity : Activity() {
 
         val nav = LinearLayout(this)
         nav.setBackgroundColor(Color.WHITE)
-        val names = arrayOf("Điện thoại", "Cuộc sống", "Học tập")
+        val names = arrayOf("Thời gian", "Cá nhân", "Học tập")
         navItems = Array(3) { g ->
             val t = TextView(this)
             t.text = names[g]
