@@ -56,6 +56,14 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".BlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.cuatoi.app.block"
+            android:screenOrientation="portrait" />
+
         <service
             android:name=".MonitorService"
             android:exported="false"

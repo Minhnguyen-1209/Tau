@@ -311,6 +311,11 @@ class MonitorService : Service() {
             return
         }
         emptySince = 0L
+        if (pkg == packageName && BlockActivity.resumed && current.isNotEmpty()) {
+            // Trang chặn của Tau đang ở trước app bị chặn: vẫn tính là đang ở app đó
+            wantPkg = current
+            return
+        }
         if (pkg == packageName || pkg == home) {
             requestCurrent("", now)
             return
@@ -610,7 +615,12 @@ class MonitorService : Service() {
                         goHome()
                     }
                 } else {
-                    showBlock(pkg, reason)
+                    if (BlockActivity.resumed) {
+                        removeOverlayOnly()
+                    } else {
+                        showBlock(pkg, reason)
+                        launchBlockAct(pkg, reason, now)
+                    }
                     mute()
                     cdView?.text = ((st.leftMs + 999L) / 1000L).toString()
                     pillState("đang hiện màn hình chặn cho $pkg")
@@ -730,6 +740,37 @@ class MonitorService : Service() {
             flashText = "⚠ $total phút liên tục"
             flashUntil = now + 10000L
         }
+    }
+
+    fun blockView(pkg: String, reason: Int): View = buildBlock(pkg, reason)
+
+    fun goHomePublic() = goHome()
+
+    private var lastActLaunch = 0L
+
+    /** Đưa trang chặn của Tau lên trước app bị chặn (cần quyền hiển thị trên app khác). */
+    private fun launchBlockAct(pkg: String, reason: Int, now: Long) {
+        if (now - lastActLaunch < 1500L) return
+        lastActLaunch = now
+        try {
+            val i = Intent(this, BlockActivity::class.java)
+                .putExtra("pkg", pkg).putExtra("reason", reason)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+            startActivity(i)
+            Store.dbg(this, "mở trang chặn của Tau cho $pkg")
+        } catch (t: Throwable) {
+            Store.dbg(this, "không mở được trang chặn: $t")
+        }
+    }
+
+    /** Chỉ gỡ lớp phủ, giữ nguyên bộ đếm của trang chặn. */
+    private fun removeOverlayOnly() {
+        val v = blockRoot ?: return
+        try {
+            wm().removeView(v)
+        } catch (e: Exception) {
+        }
+        blockRoot = null
     }
 
     private fun goHome() {
@@ -893,6 +934,12 @@ class MonitorService : Service() {
     }
 
     private fun hideBlock() {
+        BlockActivity.inst?.let {
+            try {
+                it.finish()
+            } catch (e: Exception) {
+            }
+        }
         val v = blockRoot ?: return
         Store.dbg(this, "ẩn màn hình chặn (từ dòng ${Throwable().stackTrace.getOrNull(1)?.lineNumber})")
         try {
