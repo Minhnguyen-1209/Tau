@@ -55,7 +55,15 @@ class GuardService : Service() {
         })
     }
 
+    private val reviveTimes = ArrayList<Long>()
+
     private fun reviveMonitor() {
+        // Chống vòng lặp tắt-bật liên tục: nếu 20 giây qua đã bật lại quá 3 lần thì chờ 5 giây rồi mới bật tiếp,
+        // tránh làm máy đang thiếu RAM càng nặng thêm.
+        val now = System.currentTimeMillis()
+        reviveTimes.removeAll { now - it > 20000L }
+        if (reviveTimes.size >= 3 && now - reviveTimes.last() < 5000L) return
+        reviveTimes.add(now)
         try {
             val i = Intent(this, MonitorService::class.java)
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
