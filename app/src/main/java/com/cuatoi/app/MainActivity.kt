@@ -607,17 +607,11 @@ class MainActivity : Activity() {
         hdrStatus.setOnClickListener { showTab(1) }
         top.addView(hdrStatus)
         val gear = TextView(this)
-        gear.text = "☷"
-        gear.textSize = 25f
-        gear.setTextColor(orange)
+        gear.text = "⚙"
+        gear.textSize = 24f
+        gear.setTextColor(deep)
         gear.gravity = Gravity.CENTER
-        gear.contentDescription = "Cài đặt và hồ sơ cá nhân"
-        gear.background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(Color.parseColor("#FFFFF8F1"))
-            setCornerRadius(dp(15).toFloat())
-            setStroke(dp(1), Color.parseColor("#F2DDCC"))
-        }
-        gear.elevation = dp(1).toFloat()
+        gear.contentDescription = "Cài đặt"
         gear.setOnClickListener { if (tab == 9) showTab(prevTab) else showTab(9) }
         top.addView(gear, LinearLayout.LayoutParams(dp(44), dp(44)).also { it.leftMargin = dp(4) })
         col.addView(top, LinearLayout.LayoutParams(-1, -2))
@@ -1796,27 +1790,8 @@ class MainActivity : Activity() {
     private fun profCard(ll: LinearLayout) {
         val pr = try { JSONObject(Store.p(this).getString("prof", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
         val c = card()
-        val profileHead = LinearLayout(this)
-        profileHead.orientation = LinearLayout.HORIZONTAL
-        profileHead.gravity = Gravity.CENTER_VERTICAL
-        val profileIcon = TextView(this)
-        profileIcon.text = "♙"
-        profileIcon.textSize = 25f
-        profileIcon.gravity = Gravity.CENTER
-        profileIcon.setTextColor(orange)
-        profileIcon.background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(Color.parseColor("#FFFFF0E3"))
-            setCornerRadius(dp(14).toFloat())
-        }
-        profileHead.addView(profileIcon, LinearLayout.LayoutParams(dp(46), dp(46)))
-        val profileTitles = LinearLayout(this)
-        profileTitles.orientation = LinearLayout.VERTICAL
-        profileTitles.setPadding(dp(11), 0, 0, 0)
-        profileTitles.addView(tv("Thông tin cá nhân", 17f, true))
-        profileTitles.addView(tv("Hồ sơ sức khỏe của bạn", 12f, false, mut))
-        profileHead.addView(profileTitles, LinearLayout.LayoutParams(0, -2, 1f))
-        c.addView(profileHead)
-        c.addView(tv("Thông tin chỉ lưu trên thiết bị, dùng để cá nhân hóa thống kê calo, nước uống, vận động và giấc ngủ.", 12f, false, mut).also { it.setPadding(0, dp(10), 0, dp(4)) })
+        c.addView(tv("Thông tin cá nhân", 16f, true))
+        c.addView(tv("Tau dùng để tính lời khuyên: calo, nước uống, mức vận động, giấc ngủ. Chỉ lưu trên máy bạn, không gửi đi đâu.", 12f, false, mut))
         var sex = pr.optString("sex", "m")
         val sexRow = LinearLayout(this)
         sexRow.setPadding(0, dp(8), 0, 0)
@@ -1840,21 +1815,18 @@ class MainActivity : Activity() {
             c.addView(e)
             return e
         }
-        c.addView(tv("THÔNG SỐ CƠ BẢN", 11f, true, mut).also { it.setPadding(0, dp(12), 0, dp(4)) })
-        val ea = field("Tuổi (năm)", pr.optDouble("age", 0.0))
+        val ea = field("Tuổi", pr.optDouble("age", 0.0))
         val eh = field("Chiều cao (cm)", pr.optDouble("h", 0.0))
         val ew = field("Cân nặng (kg)", pr.optDouble("w", 0.0))
         val acts = doubleArrayOf(1.2, 1.375, 1.55, 1.725)
         val actN = arrayOf("Ít vận động (ngồi nhiều)", "Nhẹ (1 đến 3 buổi mỗi tuần)", "Vừa (3 đến 5 buổi mỗi tuần)", "Nhiều (6 đến 7 buổi mỗi tuần)")
         var ai = acts.indexOfFirst { Math.abs(it - pr.optDouble("act", 1.375)) < 0.01 }.let { if (it < 0) 1 else it }
-        c.addView(tv("MỨC VẬN ĐỘNG", 11f, true, mut).also { it.setPadding(0, dp(12), 0, dp(2)) })
         val ab = btn("Vận động: ${actN[ai]}") { }
         ab.setOnClickListener { ai = (ai + 1) % 4; ab.text = "Vận động: ${actN[ai]}" }
         c.addView(ab)
         val goals = arrayOf("lose", "keep", "gain")
         val goalN = arrayOf("Giảm cân", "Giữ cân", "Tăng cân")
         var gi = goals.indexOf(pr.optString("goal", "keep")).let { if (it < 0) 1 else it }
-        c.addView(tv("MỤC TIÊU CÁ NHÂN", 11f, true, mut).also { it.setPadding(0, dp(10), 0, dp(2)) })
         val gb = btn("Mục tiêu: ${goalN[gi]}") { }
         gb.setOnClickListener { gi = (gi + 1) % 3; gb.text = "Mục tiêu: ${goalN[gi]}" }
         c.addView(gb)
