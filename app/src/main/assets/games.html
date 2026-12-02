@@ -55,6 +55,39 @@ button{touch-action:manipulation;font-family:inherit}
 .sc.wr{animation:tauWrong .22s ease-in-out}
 @keyframes tauWrong{0%,100%{transform:translateX(0)}35%{transform:translateX(-2px)}70%{transform:translateX(2px)}}
 @media(max-width:360px){#app{padding:4px 8px 18px}.card{padding:10px}.sdg{border-width:1px}.sc.rb{border-right-width:2px}.sc.bb{border-bottom-width:2px}}
+
+/* Tau Light UI refresh · cream + orange */
+:root{
+ --tau-bg:#FFF8F0;--tau-surface:#FFFFFF;--tau-surface-soft:#FFF0E3;
+ --tau-ink:#33251D;--tau-muted:#8A7568;--tau-line:#F0DFD0;
+ --tau-orange:#E96824;--tau-orange-dark:#C94D12;--tau-shadow:0 5px 18px rgba(105,61,30,.055);
+}
+html{background:var(--tau-bg);scroll-behavior:smooth}
+body{color:var(--tau-ink);background:var(--tau-bg);font-family: "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
+#app,main{padding-top:14px;padding-bottom:32px}
+h1{color:var(--tau-ink);font-size:clamp(21px,5vw,25px);font-weight:800;letter-spacing:-.45px}
+h2,h3{letter-spacing:-.15px}
+.card,.nt,.item{transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+.card{background:var(--tau-surface);border:1px solid var(--tau-line);border-radius:20px;box-shadow:var(--tau-shadow)}
+.card:active{transform:scale(.995)}
+button,.b,.menu button{transition:transform .16s ease,filter .16s ease,box-shadow .16s ease}
+button:active,.b:active,.menu button:active{transform:scale(.98)}
+button:not(.ghost):not(.g):not(.w):not(.r),.b:not(.g):not(.w):not(.r){background:var(--tau-orange);color:#fff}
+button:hover,.b:hover{filter:brightness(.98)}
+button.ghost,.b.g,.b.w{background:var(--tau-surface-soft);color:var(--tau-orange-dark);border:1px solid #F4D8C2}
+input,select,textarea{border-color:var(--tau-line);background:#FFFCF8;color:var(--tau-ink);border-radius:12px;transition:border-color .16s ease,box-shadow .16s ease}
+input:focus,select:focus,textarea:focus{border-color:#F39A67;box-shadow:0 0 0 3px rgba(233,104,36,.11);outline:none}
+.mut,small{color:var(--tau-muted)}
+.seg{border-bottom-color:var(--tau-line)}
+.seg button.on{color:var(--tau-orange-dark);border-bottom-color:var(--tau-orange)}
+.chips span,.chk span{background:#FFFCF8;border-color:var(--tau-line);border-radius:999px}
+.chips span.on,.chk span.on{background:var(--tau-surface-soft);border-color:#F0B58F;color:var(--tau-orange-dark)}
+.menu button{background:#fff;border-color:var(--tau-line);box-shadow:var(--tau-shadow);border-radius:18px}
+canvas{border-radius:16px}
+.xo div,.g4 div{background:#FFF0E3}
+.bd{background:#FFE5D2;color:#A94312}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
 </style></head><body><div id="app"></div>
 <script>
 var A=document.getElementById('app'),stop=null;
