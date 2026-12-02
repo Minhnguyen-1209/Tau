@@ -659,7 +659,7 @@ class MainActivity : Activity() {
         val nav = LinearLayout(this)
         nav.setBackgroundColor(Color.WHITE)
         nav.setPadding(dp(8), dp(6), dp(8), dp(6))
-        val names = arrayOf("◷\\nThời gian", "♡\\nCá nhân", "⌘\\nHọc tập")
+        val names = arrayOf("◷\nThời gian", "♡\nCá nhân", "⌘\nHọc tập")
         navItems = Array(3) { g ->
             val t = TextView(this)
             t.text = names[g]
