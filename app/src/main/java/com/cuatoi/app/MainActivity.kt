@@ -607,7 +607,7 @@ class MainActivity : Activity() {
         hdrStatus.setOnClickListener { showTab(1) }
         top.addView(hdrStatus)
         val gear = TextView(this)
-        gear.text = "⚙"
+        gear.text = "☷"
         gear.textSize = 24f
         gear.setTextColor(deep)
         gear.gravity = Gravity.CENTER
