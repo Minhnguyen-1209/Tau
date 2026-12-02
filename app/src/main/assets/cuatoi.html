@@ -55,6 +55,22 @@ details:last-child{border:0}
 summary{font-weight:500;cursor:pointer}
 .pre{white-space:pre-wrap;margin-top:8px;font-size:15px}
 .ok{background:var(--accbg);color:var(--acc)}
+
+/* Tau Light 2.0 — shared visual language */
+:root{--bg:#FAF5F0;--card:#FFFFFF;--ink:#292524;--mut:#78716C;--line:#EDE2D8;--acc:#F26B1D;--accbg:#FFF0E5;--warn:#B42318;--warnbg:#FDE8E5;color-scheme:light}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{color:var(--ink);background:var(--bg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
+h1,h2,h3{letter-spacing:-.025em}
+.card{border:1px solid var(--line);border-radius:20px;box-shadow:0 4px 18px rgba(87,55,31,.045);transition:box-shadow .18s ease,border-color .18s ease}
+button,.b,.ghost{border-radius:13px;transition:transform .14s ease,filter .14s ease,box-shadow .14s ease}
+button:active,.b:active{transform:scale(.985)}
+input,select,textarea{border-color:#E7D8CB;border-radius:12px;accent-color:var(--acc)}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(242,107,29,.22);border-color:var(--acc)}
+::selection{background:#FFD9BF;color:#7C2D12}
+@media(min-width:600px){main,#app{max-width:620px}}
+@media(max-width:360px){main,#app{padding-left:12px;padding-right:12px}.card{border-radius:17px;padding:12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
 </style>
 </head>
 <body>
