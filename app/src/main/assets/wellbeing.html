@@ -40,6 +40,23 @@ details summary{font-weight:bold;font-size:15px}
 .rt b{font-size:15px}
 .tm{font-size:64px;font-weight:bold;text-align:center;margin:6px 0}
 .ex{font-size:24px;font-weight:bold;text-align:center}
+
+/* Tau Light 2.0 — wellbeing dashboard */
+:root{--tau-bg:#FAF5F0;--tau-line:#EDE2D8;--tau-orange:#F26B1D;--tau-deep:#C2410C}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#292524;line-height:1.5}
+#app{padding-top:10px;padding-bottom:32px}
+.card{border-radius:20px;border-color:var(--tau-line);box-shadow:0 4px 18px rgba(87,55,31,.045)}
+.seg{border-color:var(--tau-line)}
+.seg button.on{color:var(--tau-deep);border-bottom-color:var(--tau-orange)}
+.b{background:var(--tau-orange);border-radius:13px}
+.b.g{background:#FFF0E5;color:#9A3412}
+input,select,textarea{border-color:#E7D8CB;border-radius:12px}
+.tip{border:1px solid rgba(237,226,216,.8);border-radius:14px}
+.rt{border-color:var(--tau-line);border-radius:14px}
+.faces span{transition:transform .14s ease,background .14s ease}
+.faces span:active{transform:scale(.96)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
 </style></head><body><div id="app"></div>
 <script>
 var A=document.getElementById('app'),sub=0,wk=null,dev=null,timer=null;
