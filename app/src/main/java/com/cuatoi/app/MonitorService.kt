@@ -299,7 +299,9 @@ class MonitorService : Service() {
     private fun applyForeground(now: Long) {
         refreshSys(now)
         fgOk = true
-        val pkg = fg
+        // Có trợ năng thì dùng tên app do hệ thống báo (nhanh và chắc hơn), nếu không thì dùng sự kiện thống kê
+        val ap = AccessService.pkg
+        val pkg = if (AccessService.inst != null && ap.isNotEmpty()) ap else fg
         if (pkg.isEmpty()) {
             // Trống là "chưa rõ", không phải "đã thoát": thoát thật luôn có sự kiện màn hình chính hiện ra.
             // Giữ nguyên app hiện tại tối đa 6 giây (đề phòng thiếu sự kiện) rồi mới coi là đã rời.

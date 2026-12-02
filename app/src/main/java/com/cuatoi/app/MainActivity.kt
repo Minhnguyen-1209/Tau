@@ -1942,6 +1942,20 @@ class MainActivity : Activity() {
             }
         })
 
+        val ac = foldCard(ll, "Trợ năng (khuyên bật)")
+        val accOn = AccessService.inst != null
+        ac.addView(tv(if (accOn) "✅ Đang bật. Tau được hệ thống bảo vệ tốt hơn khi bạn mở app nặng như TikTok." else "Đang tắt. Bật để Tau ít bị hệ thống tắt khi mở TikTok, YouTube. Tau chỉ đọc tên app đang mở, không đọc nội dung màn hình.", 12f, false, if (accOn) deep else mut))
+        ac.addView(tv("Cách bật: bấm nút dưới → Ứng dụng đã tải xuống → Tau → bật. Nếu máy báo \"Cài đặt bị hạn chế\": vào Cài đặt → Ứng dụng → Tau → dấu ⋮ góc trên → Cho phép cài đặt bị hạn chế, rồi bật lại.", 12f, false, mut))
+        ac.addView(btn("Mở cài đặt Trợ năng") {
+            openFirst(listOf(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+        })
+        ac.addView(btn("Mở thông tin app Tau (để cho phép cài đặt bị hạn chế)") {
+            try {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            } catch (e: Exception) {
+            }
+        })
+
         val kc = foldCard(ll, "Giữ chạy luôn (Redmi)")
         kc.addView(tv("1. Mở màn hình đa nhiệm, nhấn giữ thẻ Tau và bấm biểu tượng khoá.\n2. Bật Tự khởi động cho Tau.\n3. Đặt Tiết kiệm pin của Tau là Không hạn chế.\nSau đó đừng vuốt tắt Tau khỏi màn hình đa nhiệm.", 12f, false, mut))
         kc.addView(btn("Mở cài đặt Tự khởi động") {
