@@ -46,6 +46,22 @@ canvas#cv{width:100%;height:220px;background:#FAF5F0;border:1px dashed #D6C7BA;b
 .seg button{padding:12px 2px;font-size:15px}
 .fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:22px;width:56px;height:56px;border-radius:50%;border:0;background:#C2410C;color:#fff;font-size:30px;box-shadow:0 6px 18px rgba(194,65,12,.4);z-index:9}
 body{-webkit-text-size-adjust:100%}
+
+/* Tau Light 2.0 — notes, formulas and study tools */
+:root{--tau-bg:#FAF5F0;--tau-card:#FFFFFF;--tau-ink:#292524;--tau-muted:#78716C;--tau-line:#EDE2D8;--tau-orange:#F26B1D;--tau-deep:#C2410C}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tau-ink);line-height:1.5}
+#app{padding-top:10px;padding-bottom:36px}
+.card{border-radius:20px;border-color:var(--tau-line);box-shadow:0 4px 18px rgba(87,55,31,.045)}
+.seg{border-color:var(--tau-line)}
+.seg button.on{color:var(--tau-deep);border-bottom-color:var(--tau-orange)}
+.b{background:var(--tau-orange);border-radius:13px}
+.b.g{background:#FFF0E5;color:#9A3412}
+input,select,textarea{border-color:#E7D8CB;border-radius:12px}
+.pv,.fm,canvas#cv{background:#FFFDFB;border-color:#E7D8CB;border-radius:14px}
+.fc{border-radius:18px}
+.fab{background:var(--tau-orange);box-shadow:0 6px 18px rgba(242,107,29,.25)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
 </style></head><body><div id="app"></div>
 <script>
 var $=function(i){return document.getElementById(i)};
