@@ -1048,6 +1048,7 @@ class MonitorService : Service() {
                 return
             }
             pill = tv
+            Store.dbg(this, "tạo ô thời gian: $txt")
             pillAddedAt = System.currentTimeMillis()
             pillPos = pos
             v = tv
@@ -1059,7 +1060,10 @@ class MonitorService : Service() {
             pillPos = pos
         }
         if (v.text.toString() != txt) v.text = txt
-        if (v.visibility != View.VISIBLE) v.visibility = View.VISIBLE
+        if (v.visibility != View.VISIBLE) {
+            Store.dbg(this, "hiện lại ô thời gian: $txt")
+            v.visibility = View.VISIBLE
+        }
     }
 
     /** Ẩn có độ trễ nhỏ: trạng thái chớp nhoáng (thoát rồi vào lại nhanh) không làm ô thời gian nhấp nháy. */

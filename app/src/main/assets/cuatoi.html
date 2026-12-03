@@ -165,7 +165,7 @@ canvas{border-radius:16px}
   <div class="chips" id="g-chips" style="margin-top:0"></div>
 
   <div id="p-card">
-    <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><span class="mut" id="c-stat"></span><select id="c-dir" style="width:auto" aria-label="Mặt trước"><option value="en">Anh trước</option><option value="vi">Việt trước</option></select></div><div class="mut" id="c-today" style="margin-top:4px"></div></div>
+    <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><span class="mut" id="c-stat"></span><select id="c-dir" style="width:auto" aria-label="Mặt trước"><option value="en">Anh trước</option><option value="vi">Việt trước</option><option value="type">Việt → Anh (gõ)</option></select></div><div class="mut" id="c-today" style="margin-top:4px"></div></div>
     <div class="card flash" id="c-card" style="margin-top:10px" role="button" tabindex="0"></div>
     <div class="row" id="c-tools" style="margin-top:8px;justify-content:center" hidden><button class="ghost" id="c-say">🔊 Đọc</button><button class="ghost" id="c-edit">✎ Sửa</button><button class="ghost" id="c-undo">↶ Hoàn tác</button></div>
     <div class="card stack" id="c-ed" style="margin-top:8px" hidden></div>
@@ -480,7 +480,7 @@ function study(){
   var cnt={nw:0,lr:0,dn:0};W.forEach(function(w){var t=wStat(w);if(t==="new")cnt.nw++;else if(t==="done")cnt.dn++;else cnt.lr++});
   $("c-stat").textContent="Cần ôn: "+due.length+" · Mới "+cnt.nw+" · Đang học "+cnt.lr+" · Thuộc "+cnt.dn;
   var ts=S.cs&&S.cs[day()]||{y:0,n:0};$("c-today").textContent="Hôm nay: nhớ "+ts.y+" lượt · chưa nhớ "+ts.n+" lượt. Thẻ đã nhớ sẽ quay lại sau 10 phút, 1 giờ, 6 giờ để chắc hơn.";
-  flipped=false;$("c-btns").hidden=true;$("c-tools").hidden=true;$("c-ed").hidden=true;
+  flipped=false;typedAns="";tres=null;$("c-btns").hidden=true;$("c-tools").hidden=true;$("c-ed").hidden=true;
   $("c-undo").style.display=undo?"":"none";
   var next=W.filter(function(w){return w.due>now}).sort(function(a,b){return a.due-b.due})[0];
   $("c-more").hidden=!(!due.length&&next);
@@ -488,17 +488,28 @@ function study(){
     $("c-card").innerHTML=W.length?'<div class="w">Xong rồi 🎉</div><div class="mut">Không còn thẻ cần ôn lúc này.'+(next?"<br>Thẻ kế tiếp tới hạn sau "+fmtIv(next.due-now)+".":"")+'</div>':'<div class="mut">Chưa có từ nào. Sang mục Từ vựng để thêm.</div>';return}
   cur=due[0];showCard();
 }
+var typedAns="",tres=null;
+function lev(a,b){var m=a.length,n=b.length,d=[],i,j;for(i=0;i<=m;i++){d[i]=[i]}for(j=1;j<=n;j++)d[0][j]=j;for(i=1;i<=m;i++)for(j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]}
+function variants(en){var out=[];String(en||"").split(/[\/;,]|\bor\b/i).forEach(function(x){var t=norm(x.replace(/\(.*?\)/g,"")).replace(/\s+/g," ").trim();if(t){out.push(t);if(/^to /.test(t))out.push(t.slice(3))}});var all=norm(String(en||"").replace(/\(.*?\)/g,"")).replace(/\s+/g," ");if(all)out.push(all);return out}
+function checkTyped(w,txt){var t=norm(txt).replace(/\s+/g," ").replace(/[.!?]+$/,"");if(!t)return null;var v=variants(w.en),best=99;for(var i=0;i<v.length;i++){if(v[i]===t||("to "+t)===v[i])return{ok:true,exact:true};best=Math.min(best,lev(t,v[i]));}
+  if(best<=1&&t.length>=5)return{ok:true,exact:false};return{ok:false}}
 function showCard(){
-  var w=cur,en=S.dir==="en";
-  if(!flipped){$("c-card").innerHTML='<div class="w">'+esc(en?w.en:w.vi)+'</div>'+(en&&w.ipa?'<div class="mut">'+esc(w.ipa)+'</div>':'')+'<div class="mut">Chạm để lật thẻ</div>'}
+  var w=cur,ty=S.dir==="type",en=S.dir==="en";
+  if(ty){
+    if(!flipped){$("c-card").innerHTML='<div class="w">'+esc(w.vi)+'</div><div class="mut">Gõ từ tiếng Anh tương ứng (không cần dấu, không phân biệt hoa thường)</div><input id="c-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Nhập tiếng Anh..." style="margin-top:10px;text-align:center" value="'+esc(typedAns)+'"><div class="row" style="margin-top:8px;gap:6px"><button data-ty="chk" style="flex:2">Kiểm tra</button><button class="ghost" data-ty="hint" style="flex:1">Gợi ý</button><button class="ghost" data-ty="show" style="flex:1">Xem đáp án</button></div><div class="mut" id="c-hint" style="margin-top:6px"></div>';
+      var inp=$("c-in");if(inp){inp.onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();doCheck()}};setTimeout(function(){try{inp.focus()}catch(e){}},50)}}
+    else{var ok=tres&&tres.ok;$("c-card").innerHTML='<div class="mut">'+esc(w.vi)+'</div><div class="w" style="color:'+(tres?(ok?"#15803d":"#b91c1c"):"inherit")+'">'+esc(w.en)+'</div>'+(tres?'<div class="mut">'+(ok?(tres.exact?"✅ Chính xác":"✅ Gần đúng (sai chính tả nhỏ)"):"❌ Bạn gõ: "+esc(typedAns))+'</div>':'')+(w.ipa?'<div class="mut">'+esc(w.ipa)+'</div>':'')+(w.ex?'<div class="ex">'+esc(w.ex)+'</div><div class="mut">'+esc(w.exvi)+'</div>':'')}
+  }
+  else if(!flipped){$("c-card").innerHTML='<div class="w">'+esc(en?w.en:w.vi)+'</div>'+(en&&w.ipa?'<div class="mut">'+esc(w.ipa)+'</div>':'')+'<div class="mut">Chạm để lật thẻ</div>'}
   else{$("c-card").innerHTML='<div class="w">'+esc(en?w.vi:w.en)+'</div>'+(!en&&w.ipa?'<div class="mut">'+esc(w.ipa)+'</div>':'')+(w.ex?'<div class="ex">'+esc(w.ex)+'</div><div class="mut">'+esc(w.exvi)+'</div>':'')}
   $("c-tools").hidden=false;
-  if(flipped){var b=$("c-btns");b.innerHTML=[["again","Chưa nhớ"],["hard","Khó"],["good","Nhớ"],["easy","Dễ"]].map(function(r){return '<button data-r="'+r[0]+'" class="'+(r[0]==="good"?"":"ghost")+'" style="flex:1;padding:10px 4px">'+r[1]+'<div style="font-size:11px;font-weight:400;opacity:.8">'+fmtIv(sched(w,r[0]).ms)+'</div></button>'}).join("");b.hidden=false}
+  if(flipped){var b=$("c-btns");b.innerHTML=[["again","Chưa nhớ"],["hard","Khó"],["good","Nhớ"],["easy","Dễ"]].map(function(r){var rec=ty&&tres&&((tres.ok&&r[0]==="good")||(!tres.ok&&r[0]==="again"));return '<button data-r="'+r[0]+'" class="'+(r[0]==="good"?"":"ghost")+'" style="flex:1;padding:10px 4px'+(rec?";outline:2px solid #F26B1D":"")+'">'+r[1]+'<div style="font-size:11px;font-weight:400;opacity:.8">'+fmtIv(sched(w,r[0]).ms)+'</div></button>'}).join("");b.hidden=false}
   else $("c-btns").hidden=true;
 }
+function doCheck(){var inp=$("c-in");if(!cur||!inp)return;typedAns=inp.value.trim();if(!typedAns){inp.focus();return}tres=checkTyped(cur,typedAns);flipped=true;showCard();if(tres&&tres.ok){try{var u=new SpeechSynthesisUtterance(cur.en);u.lang="en-US";u.rate=.9;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}}
 function flip(){if(!cur)return;flipped=!flipped;showCard()}
-$("c-card").onclick=flip;
-$("c-card").onkeydown=function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();flip()}};
+$("c-card").onclick=function(ev){if(S.dir==="type"&&!flipped){var a=ev.target.dataset&&ev.target.dataset.ty;if(a==="chk")doCheck();else if(a==="hint"){var h=cur.en.replace(/\(.*?\)/g,"").trim(),k=($("c-hint").dataset.n|0)+1;$("c-hint").dataset.n=k;$("c-hint").textContent="Gợi ý: "+h.split("").map(function(c,i){return c===" "?" ":(i<k?c:"_")}).join(" ")}else if(a==="show"){typedAns="";tres=null;flipped=true;showCard()}return}flip()};
+$("c-card").onkeydown=function(e){if(e.target&&e.target.tagName==="INPUT")return;if(S.dir==="type"&&!flipped)return;if(e.key==="Enter"||e.key===" "){e.preventDefault();flip()}};
 $("c-btns").onclick=function(ev){var b=ev.target.closest("button");if(!b||!cur)return;var r=b.dataset.r,o=sched(cur,r),ts=todayStat();
   undo={id:cur.id,box:cur.box,st:cur.st,due:cur.due,lapses:cur.lapses,seen:cur.seen,r:r};
   cur.box=o.box;cur.st=o.st;cur.lapses=o.lapses;cur.seen=(cur.seen||0)+1;cur.due=Date.now()+o.ms;if(r==="again")ts.n++;else ts.y++;save();study()};
