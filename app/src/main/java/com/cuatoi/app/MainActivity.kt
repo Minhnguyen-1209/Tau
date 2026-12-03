@@ -393,14 +393,18 @@ class MainActivity : Activity() {
     }
 
     /** Thẻ có thể thu gọn, nhớ trạng thái mở/đóng. Trả về phần thân để thêm nội dung. */
-    private fun foldCard(ll: LinearLayout, title: String): LinearLayout {
+    private fun foldCard(ll: LinearLayout, title: String, sub: String = ""): LinearLayout {
         val c = card()
         val open = folds[title] ?: false
         val hd = LinearLayout(this)
         hd.orientation = LinearLayout.HORIZONTAL
         hd.gravity = Gravity.CENTER_VERTICAL
         hd.setPadding(0, dp(2), 0, dp(2))
-        hd.addView(tv(title, 15f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val tcol = LinearLayout(this)
+        tcol.orientation = LinearLayout.VERTICAL
+        tcol.addView(tv(title, if (sub.isEmpty()) 15f else 16f, true))
+        if (sub.isNotEmpty()) tcol.addView(tv(sub, 12f, false, mut))
+        hd.addView(tcol, LinearLayout.LayoutParams(0, -2, 1f))
         val ch = tv(if (open) "–" else "+", 20f, false, mut)
         hd.addView(ch)
         c.addView(hd)
@@ -1789,8 +1793,16 @@ class MainActivity : Activity() {
 
     private fun profCard(ll: LinearLayout) {
         val pr = try { JSONObject(Store.p(this).getString("prof", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
-        val c = card()
-        c.addView(tv("Thông tin cá nhân", 16f, true))
+        val hasProf = pr.optDouble("age", 0.0) > 0 || pr.optDouble("h", 0.0) > 0 || pr.optDouble("w", 0.0) > 0
+        // Chưa nhập thì mở sẵn, đã nhập rồi thì thu gọn cho đỡ dài
+        if (folds["Thông tin cá nhân"] == null) folds["Thông tin cá nhân"] = !hasProf
+        val sum = if (hasProf) listOf(
+            if (pr.optString("sex", "m") == "f") "Nữ" else "Nam",
+            pr.optDouble("age", 0.0).takeIf { it > 0 }?.let { "${it.toInt()} tuổi" },
+            pr.optDouble("h", 0.0).takeIf { it > 0 }?.let { "${it.toInt()} cm" },
+            pr.optDouble("w", 0.0).takeIf { it > 0 }?.let { (if (it == Math.floor(it)) it.toInt().toString() else it.toString()) + " kg" }
+        ).filterNotNull().joinToString(" · ") else "Chưa nhập"
+        val c = foldCard(ll, "Thông tin cá nhân", sum)
         c.addView(tv("Tau dùng để tính lời khuyên: calo, nước uống, mức vận động, giấc ngủ. Chỉ lưu trên máy bạn, không gửi đi đâu.", 12f, false, mut))
         var sex = pr.optString("sex", "m")
         val sexRow = LinearLayout(this)
@@ -1844,8 +1856,9 @@ class MainActivity : Activity() {
             val bmiTxt = if (hh > 0 && ww > 0) String.format(" BMI %.1f.", ww / ((hh / 100) * (hh / 100))) else ""
             Toast.makeText(this, "Đã lưu.$bmiTxt Lời khuyên ở tab Bản thân đã cập nhật.", Toast.LENGTH_LONG).show()
             wellWeb.evaluateJavascript("try{draw()}catch(e){}", null)
+            folds["Thông tin cá nhân"] = false
+            buildSettings()
         })
-        ll.addView(c)
     }
 
     private fun buildSettings() {
