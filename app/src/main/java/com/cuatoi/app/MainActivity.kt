@@ -691,6 +691,14 @@ class MainActivity : Activity() {
         checkLicense()
     }
 
+    private fun mailOwner() {
+        try {
+            startActivity(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:$OWNER_EMAIL")))
+        } catch (e: Exception) {
+            Toast.makeText(this, OWNER_EMAIL, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private var rootView: FrameLayout? = null
     private var gateView: View? = null
 
@@ -744,6 +752,10 @@ class MainActivity : Activity() {
                 else -> err.text = "Key không đúng. Kiểm tra lại từng ký tự."
             }
         })
+        val gm = tv("✉ Liên hệ xin key: $OWNER_EMAIL", 14f, true, deep)
+        gm.setPadding(0, dp(12), 0, dp(8))
+        gm.setOnClickListener { mailOwner() }
+        g.addView(gm)
         g.addView(tv("Key do chủ sở hữu cấp. Tau kiểm tra key ngay trên máy, không gửi dữ liệu nào đi.", 12f, false, mut))
         r.addView(g, FrameLayout.LayoutParams(-1, -1))
         gateView = g
@@ -2079,6 +2091,10 @@ class MainActivity : Activity() {
         val own = tv("Chủ sở hữu: $OWNER_NAME", 15f, true)
         own.setPadding(0, dp(8), 0, 0)
         c.addView(own)
+        val mail = tv("✉ Liên hệ chủ sở hữu: $OWNER_EMAIL", 13f, true, deep)
+        mail.setPadding(0, dp(4), 0, dp(4))
+        mail.setOnClickListener { mailOwner() }
+        c.addView(mail)
         val ls = LicenseGate.status(this)
         c.addView(tv(if (ls is LicenseGate.S.Ok) (if (ls.daysLeft > 36500) "🔑 Key vĩnh viễn (chủ sở hữu)." else "🔑 Key còn ${ls.daysLeft} ngày.") else "🔑 Chưa có key hợp lệ.", 12f, false, mut))
         val off = OwnerGuard.official(this)
@@ -2116,6 +2132,7 @@ class MainActivity : Activity() {
     companion object {
         const val OWNER_NAME = "Nguyễn Tuấn Minh"
         const val COPYRIGHT_YEAR = "2026"
+        const val OWNER_EMAIL = "ripminh1209@gmail.com"
     }
 
     private fun editEnt() {
