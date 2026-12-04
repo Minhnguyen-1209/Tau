@@ -537,6 +537,18 @@ class MonitorService : Service() {
     }
 
     /* ---------- Vòng lặp chính ---------- */
+    private var licAt = 0L
+    private var licV = true
+    private var licIdle = false
+
+    private fun licOk(now: Long): Boolean {
+        if (now - licAt > 30000L) {
+            licAt = now
+            licV = LicenseGate.valid(this)
+        }
+        return licV
+    }
+
     private fun tick() {
         val now = System.currentTimeMillis()
         if (lastTickAt > 0L && now - lastTickAt > 2500L) Store.dbg(this, "vòng lặp bị đứng ${(now - lastTickAt) / 1000.0}s")
@@ -559,7 +571,17 @@ class MonitorService : Service() {
         val t0 = System.nanoTime()
         safe("poll") { poll(now) }
         val t1 = System.nanoTime()
-        safe("applyForeground") { applyForeground(now) }
+        safe("applyForeground") {
+            if (licOk(now)) {
+                licIdle = false
+                applyForeground(now)
+            } else if (!licIdle) {
+                licIdle = true
+                Store.dbg(this, "chưa có key hợp lệ: tạm dừng chặn app")
+                hideBlock()
+                hidePillNow()
+            }
+        }
         safe("checkGoal") { checkGoal(now) }
         safe("housekeeping") { housekeeping(now) }
         val dt = (System.nanoTime() - t0) / 1000000L

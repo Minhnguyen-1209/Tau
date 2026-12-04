@@ -686,17 +686,77 @@ class MainActivity : Activity() {
         col.addView(navWrap, LinearLayout.LayoutParams(-1, -2))
         chrome.add(navWrap)
         setContentView(rootF)
+        rootView = rootF
         showTab(0)
+        checkLicense()
+    }
+
+    private var rootView: FrameLayout? = null
+    private var gateView: View? = null
+
+    private fun checkLicense() {
+        val r = rootView ?: return
+        val st = LicenseGate.status(this)
+        if (st is LicenseGate.S.Ok) {
+            gateView?.let { r.removeView(it) }
+            gateView = null
+            return
+        }
+        if (gateView != null) return
+        val g = LinearLayout(this)
+        g.orientation = LinearLayout.VERTICAL
+        g.setBackgroundColor(cream)
+        g.isClickable = true
+        g.setPadding(dp(24), dp(60), dp(24), dp(24))
+        g.addView(tv("Tau", 28f, true, deep))
+        val why = when (st) {
+            is LicenseGate.S.Expired -> "Key của bạn đã hết hạn. Hãy nhập key mới do chủ sở hữu ($OWNER_NAME) cấp."
+            is LicenseGate.S.ClockBack -> "Đồng hồ máy bị chỉnh lùi. Hãy đặt lại ngày giờ đúng rồi mở lại app."
+            is LicenseGate.S.Bad -> "Key đã lưu không hợp lệ. Hãy nhập lại."
+            else -> "Nhập key do chủ sở hữu ($OWNER_NAME) cấp để dùng app. Mỗi key dùng được 3 tháng."
+        }
+        val m = tv(why, 14f, false)
+        m.setPadding(0, dp(12), 0, dp(12))
+        g.addView(m)
+        val et = EditText(this)
+        et.hint = "XXXXX-XXXXX-XXXXX-…"
+        et.setSingleLine(false)
+        et.minLines = 3
+        et.gravity = Gravity.TOP
+        et.setTextColor(ink)
+        et.setBackgroundColor(Color.WHITE)
+        et.setPadding(dp(10), dp(10), dp(10), dp(10))
+        g.addView(et, LinearLayout.LayoutParams(-1, -2))
+        val err = tv("", 13f, false, Color.RED)
+        err.setPadding(0, dp(8), 0, dp(8))
+        g.addView(err)
+        g.addView(btn("Kích hoạt") {
+            when (val x = LicenseGate.activate(this, et.text.toString())) {
+                is LicenseGate.S.Ok -> {
+                    Toast.makeText(this, "Đã kích hoạt, còn ${x.daysLeft} ngày", Toast.LENGTH_LONG).show()
+                    checkLicense()
+                    buildSettings()
+                }
+                is LicenseGate.S.Expired -> err.text = "Key này đã hết hạn."
+                is LicenseGate.S.ClockBack -> err.text = "Đồng hồ máy bị chỉnh lùi."
+                else -> err.text = "Key không đúng. Kiểm tra lại từng ký tự."
+            }
+        })
+        g.addView(tv("Key do chủ sở hữu cấp. Tau kiểm tra key ngay trên máy, không gửi dữ liệu nào đi.", 12f, false, mut))
+        r.addView(g, FrameLayout.LayoutParams(-1, -1))
+        gateView = g
     }
 
     override fun onResume() {
         super.onResume()
+        checkLicense()
         loadApps()
         refresh()
         h.post(tick)
         if (MonitorService.inst == null) MonitorService.start(this)
         if (needNotifPerm()) askNotif()
         Thread {
+            RemoteConfig.refresh(applicationContext)
             val had = Updater.available(applicationContext)
             Updater.check(applicationContext, false)
             if (!had && Updater.available(applicationContext)) runOnUiThread { if (tab == 0 || tab == 1 || tab == 9) refresh() }
@@ -732,6 +792,12 @@ class MainActivity : Activity() {
     }
 
     private fun showTab(i: Int) {
+        val feat = when (i) { 3 -> "notes"; 4 -> "games"; 5 -> "health"; 6 -> "science"; 7 -> "english"; 8 -> "files"; else -> "" }
+        if (feat.isNotEmpty() && RemoteConfig.isOff(this, feat)) {
+            Toast.makeText(this, RemoteConfig.offMessage(this), Toast.LENGTH_LONG).show()
+            if (tab == i) showTab(0)
+            return
+        }
         if (i != 4 && chrome.isNotEmpty() && chrome[0].visibility == View.GONE) { GameBridge().fullscreen(false); gameWeb.evaluateJavascript("window.exitFs&&exitFs()", null) }
         if (i == 9 && tab != 9) prevTab = tab
         tab = i
@@ -2010,6 +2076,21 @@ class MainActivity : Activity() {
         val own = tv("Chủ sở hữu: $OWNER_NAME", 15f, true)
         own.setPadding(0, dp(8), 0, 0)
         c.addView(own)
+        val ls = LicenseGate.status(this)
+        c.addView(tv(if (ls is LicenseGate.S.Ok) "🔑 Key còn ${ls.daysLeft} ngày." else "🔑 Chưa có key hợp lệ.", 12f, false, mut))
+        val off = OwnerGuard.official(this)
+        c.addView(
+            tv(
+                if (off) "✅ Bản chính thức do $OWNER_NAME phát hành." else "⚠ Đây KHÔNG phải bản chính thức của $OWNER_NAME (đã bị chỉnh sửa hoặc ký lại). Hãy tải bản gốc từ chủ sở hữu.",
+                12f, true, if (off) Color.parseColor("#15803D") else Color.RED
+            )
+        )
+        val note = RemoteConfig.notice(this)
+        if (note.isNotEmpty()) {
+            val nt = tv("📢 Thông báo từ chủ sở hữu: $note", 13f, false)
+            nt.setPadding(0, dp(8), 0, 0)
+            c.addView(nt)
+        }
         c.addView(tv("© $COPYRIGHT_YEAR $OWNER_NAME. Bảo lưu mọi quyền. Không được sao chép, sửa đổi, phát hành lại hoặc dùng cho mục đích thương mại khi chưa có sự đồng ý bằng văn bản của chủ sở hữu.", 12f, false, mut))
         val pv = tv("Quyền riêng tư", 14f, true)
         pv.setPadding(0, dp(10), 0, 0)
@@ -2021,6 +2102,7 @@ class MainActivity : Activity() {
                     "• Quyền hiển thị trên app khác: để hiện ô thời gian và màn hình chặn.\n" +
                     "• Quyền Trợ năng (nếu bạn bật): chỉ đọc tên app đang mở, không đọc nội dung màn hình.\n" +
                     "• Nhật ký app chỉ được gửi khi chính bạn bấm sao chép và gửi.\n" +
+                    "• Thỉnh thoảng Tau tải một tệp cấu hình công khai của chủ sở hữu (thông báo, nhắc cập nhật, tạm tắt tính năng). Tau không gửi dữ liệu nào của bạn lên.\n" +
                     "• Tính calo và lời khuyên sức khoẻ chỉ là ước tính, không thay thế bác sĩ.",
                 12f, false, mut
             )
