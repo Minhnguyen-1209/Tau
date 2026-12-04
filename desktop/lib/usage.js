@@ -27,9 +27,22 @@ class Usage {
   tick(name, now = Date.now()) {
     const dt = this.last ? Math.min(Math.max((now - this.last) / 1000, 0), 5) : 0;
     this.last = now;
-    if (!dt || IGNORE.has(name) || this.idleFn() > 120) return;
-    const k = dayKey(now), d = (this.data.days[k] = this.data.days[k] || {});
-    d[name] = (d[name] || 0) + dt;
+    if (IGNORE.has(name)) return;
+    if (dt && this.idleFn() <= 120) {
+      const k = dayKey(now), d = (this.data.days[k] = this.data.days[k] || {});
+      d[name] = (d[name] || 0) + dt;
+    }
+    if (this.onFg) { try { this.onFg(name); } catch (e) {} }
+  }
+  todaySec(name) {
+    const d = this.data.days[dayKey()] || {}, l = String(name).toLowerCase();
+    let t = 0; for (const k of Object.keys(d)) if (k.toLowerCase() === l) t += d[k];
+    return t;
+  }
+  known() {
+    const set = new Set();
+    for (const d of Object.values(this.data.days)) for (const k of Object.keys(d)) set.add(k);
+    return [...set].sort((a, b) => a.localeCompare(b));
   }
   save() {
     try {

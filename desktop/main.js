@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, protocol, net, shell, Tray, Menu, powerMonitor, nativeImage } = require('electron');
+const { execFile } = require('child_process');
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url');
 const license = require('./lib/license'), { Usage } = require('./lib/usage'), { fetchCfg } = require('./lib/remote');
 
@@ -21,6 +22,39 @@ function licStatus() {
   const now = Date.now();
   if (st.s !== 'clock' && now > (store.seen || 0)) { store.seen = now; save(); }
   return st;
+}
+
+// ---- Chặn chương trình & giới hạn thời gian (do chính người dùng đặt, hiển thị rõ ràng) ----
+const PROTECT = new Set(['explorer', 'tau', 'electron', 'winlogon', 'csrss', 'dwm', 'svchost', 'lsass', 'services', 'system', 'searchhost', 'shellexperiencehost', 'startmenuexperiencehost', 'textinputhost', 'sihost', 'taskmgr', 'logonui', 'fontdrvhost', 'wininit', 'ctfmon', 'applicationframehost']);
+const NAME_OK = /^[\w .\-]{1,60}$/;
+const todayKey = () => require('./lib/usage').dayKey();
+const rules = () => (store.rules || []).filter((r) => r && NAME_OK.test(r.p) && !PROTECT.has(String(r.p).toLowerCase()));
+function bonus(p) { const b = (store.bonus || {})[todayKey()] || {}; return b[String(p).toLowerCase()] || { sec: 0, n: 0 }; }
+let blockWin = null, warned = {};
+function killProc(name) {
+  if (process.platform !== 'win32' || !NAME_OK.test(name) || PROTECT.has(name.toLowerCase())) return;
+  execFile('taskkill', ['/IM', name + '.exe'], () => {});            // đóng nhẹ nhàng trước
+  setTimeout(() => execFile('taskkill', ['/IM', name + '.exe', '/F'], () => {}), 6000); // còn chạy thì đóng hẳn
+}
+function enforce(name) {
+  if (blockWin || !name || PROTECT.has(name.toLowerCase())) return;
+  const r = rules().find((x) => String(x.p).toLowerCase() === name.toLowerCase());
+  if (!r || licStatus().s !== 'ok') return;
+  const used = usage.todaySec(name), b = bonus(name);
+  const allowed = r.min * 60 + b.sec;
+  if (r.min === 0 || used >= allowed) return openBlock(name, r.min === 0 ? 'always' : 'limit', r.min, b.n);
+  const left = allowed - used, wk = todayKey() + name;
+  if (left <= 300 && !warned[wk]) {
+    warned[wk] = 1;
+    try { new (require('electron').Notification)({ title: 'Sắp hết giờ', body: nm(name) + ': còn khoảng ' + Math.ceil(left / 60) + ' phút trong giới hạn hôm nay.' }).show(); } catch (e) {}
+  }
+}
+const nm = (n) => n.charAt(0).toUpperCase() + n.slice(1);
+function openBlock(name, why, min, nExtra) {
+  blockWin = new BrowserWindow({ fullscreen: true, frame: false, alwaysOnTop: true, skipTaskbar: true, backgroundColor: '#FAF5F0', title: 'Tau', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } });
+  blockWin.setAlwaysOnTop(true, 'screen-saver');
+  blockWin.loadURL('tau://app/shell/block.html?p=' + encodeURIComponent(name) + '&why=' + why + '&min=' + min + '&extra=' + Math.max(0, 2 - nExtra));
+  blockWin.on('closed', () => { blockWin = null; });
 }
 
 function serve() {
@@ -69,6 +103,24 @@ else {
       const k = (o) => { const d = new Date(Date.now() - o * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
       for (let i = 0; i < 7; i++) usage.data.days[k(i)] = { chrome: 4000 + i * 300, Code: 5000 - i * 200, Discord: 1200 + i * 90, WINWORD: 800 };
     }
+    ipcMain.handle('rules:get', () => ({ rules: rules(), known: usage.known(), used: Object.fromEntries(rules().map((r) => [r.p, Math.round(usage.todaySec(r.p))])), bonus: Object.fromEntries(rules().map((r) => [r.p, bonus(r.p).sec])), supported: process.platform === 'win32' || !!process.env.TAU_FAKE }));
+    ipcMain.handle('rules:set', (_e, list) => {
+      const seen = new Set(); const out = [];
+      for (const r of Array.isArray(list) ? list : []) {
+        const p = String((r && r.p) || '').trim(), key = p.toLowerCase(), min = Math.max(0, Math.min(1440, parseInt(r && r.min, 10) || 0));
+        if (!NAME_OK.test(p) || PROTECT.has(key) || seen.has(key)) continue;
+        seen.add(key); out.push({ p, min });
+      }
+      store.rules = out; save(); return out;
+    });
+    ipcMain.handle('block:more', (_e, p) => {
+      const k = todayKey(), key = String(p).toLowerCase(); store.bonus = store.bonus || {};
+      for (const d of Object.keys(store.bonus)) if (d !== k) delete store.bonus[d];
+      const b = (store.bonus[k] = store.bonus[k] || {}); const x = (b[key] = b[key] || { sec: 0, n: 0 });
+      if (x.n < 2) { x.n++; x.sec += 300; save(); }
+      if (blockWin) blockWin.close(); return true;
+    });
+    ipcMain.handle('block:close', (_e, p) => { killProc(String(p)); if (blockWin) blockWin.close(); return true; });
     ipcMain.handle('lic:status', () => licStatus());
     ipcMain.handle('lic:activate', async (_e, t) => {
       await refreshCfg(true);
@@ -89,6 +141,8 @@ else {
     ipcMain.handle('mail', () => shell.openExternal('mailto:' + EMAIL));
     ipcMain.handle('fs', (_e, on) => { if (win) win.setFullScreen(on); return true; });
     createWindow(); makeTray();
+    usage.onFg = enforce;
+    if (process.env.TAU_FAKE_FG) setInterval(() => usage.tick(process.env.TAU_FAKE_FG), 1000);
     usage.start();
     refreshCfg(false).then(() => win && win.webContents.send('cfg'));
     setInterval(() => refreshCfg(true), 3600000);

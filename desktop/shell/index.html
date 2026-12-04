@@ -31,6 +31,7 @@ a{color:var(--deep);cursor:pointer}label.c{display:flex;gap:8px;align-items:cent
 </style></head><body>
 <div id="side"><h1>Tau</h1>
 <button class="tab" data-t="stats">📊 Thống kê máy tính</button>
+<button class="tab" data-t="limits">⛔ Chặn &amp; giới hạn</button>
 <button class="tab" data-t="english">🇬🇧 Tiếng Anh</button>
 <button class="tab" data-t="science">➗ Toán &amp; Lý</button>
 <button class="tab" data-t="notes">📝 Ghi chú &amp; chi tiêu</button>
@@ -38,6 +39,7 @@ a{color:var(--deep);cursor:pointer}label.c{display:flex;gap:8px;align-items:cent
 <div class="sp"></div><button class="tab" data-t="settings">⚙ Cài đặt</button><small id="ver"></small></div>
 <div id="main">
  <div class="pg" id="p-stats"><div class="wrap" id="stats"></div></div>
+ <div class="pg" id="p-limits"><div class="wrap" id="limits"></div></div>
  <div class="pg" id="p-english"></div><div class="pg" id="p-science"></div><div class="pg" id="p-notes"></div><div class="pg" id="p-games"></div>
  <div class="pg" id="p-settings"><div class="wrap" id="settings"></div></div>
  <div id="off"><h2>Tính năng đang tạm tắt</h2><p id="offmsg" class="mut"></p></div>
@@ -65,7 +67,7 @@ if(PAGES[t]&&feat(t)){$('off').style.display='block';$('offmsg').textContent=(in
 $('p-'+t).classList.add('on');
 if(PAGES[t]&&!loaded[t])mkFrame(t);
 if(PAGES[t]&&loaded[t]&&PAGES[t][1]){try{loaded[t].contentWindow.setMode(PAGES[t][1])}catch(e){}}
-if(t==='stats')drawStats();if(t==='settings')drawSettings()}
+if(t==='stats')drawStats();if(t==='limits')drawLimits();if(t==='settings')drawSettings()}
 document.querySelectorAll('.tab').forEach(function(b){b.onclick=function(){show(b.dataset.t)}});
 function drawStats(){T.usage().then(function(u){var h='';
 if(!u.supported){$('stats').innerHTML='<div class="card"><h2>Thống kê máy tính</h2><p class="mut">Tính năng đo thời gian dùng chương trình hiện chỉ hỗ trợ Windows.</p></div>';return}
@@ -78,6 +80,21 @@ h+='</div><div class="card"><h2>7 ngày gần đây</h2><div class="wk">';var wm
 u.week.forEach(function(d){h+='<div><b style="height:'+Math.round(d.total/wm*100)+'px" title="'+dur(d.total)+'"></b>'+d.day.slice(8)+'/'+d.day.slice(5,7)+'</div>'});
 h+='</div></div><div class="mut" style="font-size:12px">Tau chỉ ghi tên chương trình đang ở phía trước và số giây, lưu ngay trên máy này. Không ghi nội dung, tiêu đề cửa sổ hay phím bấm, và không gửi đi đâu.</div>';
 $('stats').innerHTML=h})}
+var RL=[];
+function drawLimits(){T.rules().then(function(r){RL=r.rules;var h='<div class="card"><h2>Chặn &amp; giới hạn thời gian</h2><div class="mut">Đặt số phút tối đa mỗi ngày cho từng chương trình (0 phút = chặn hẳn). Khi hết giờ, Tau hiện màn hình nhắc, đếm 20 giây rồi đóng chương trình đó. Bạn có thể xin thêm 5 phút, tối đa 2 lần mỗi ngày. Hãy lưu bài trước khi hết giờ.</div></div>';
+if(!r.supported)h+='<div class="card mut">Chặn chương trình hiện chỉ hoạt động trên Windows.</div>';
+h+='<div class="card"><h2>Danh sách</h2>';
+if(!RL.length)h+='<p class="mut">Chưa có chương trình nào. Thêm ở bên dưới.</p>';
+RL.forEach(function(x,i){var used=r.used[x.p]||0,al=x.min*60+(r.bonus[x.p]||0),pc=x.min===0?100:Math.min(100,used/Math.max(al,1)*100);
+h+='<div class="row"><span class="n">'+esc(nm(x.p))+'</span><span class="bar"><i style="width:'+pc+'%"></i></span><span class="t">'+(x.min===0?'chặn hẳn':dur(used)+' / '+x.min+'p')+'</span><input type="number" min="0" max="1440" value="'+x.min+'" data-i="'+i+'" style="width:64px;padding:6px;border:1px solid var(--line);border-radius:8px"><button class="g" data-d="'+i+'">Xoá</button></div>'});
+h+='</div><div class="card"><h2>Thêm chương trình</h2><div class="row"><select id="la" style="flex:1;padding:8px;border:1px solid var(--line);border-radius:8px"><option value="">Chọn từ chương trình đã dùng…</option>'+r.known.map(function(k){return'<option value="'+esc(k)+'">'+esc(nm(k))+'</option>'}).join('')+'</select><input id="lt" placeholder="hoặc gõ tên (vd: chrome)" style="flex:1;padding:8px;border:1px solid var(--line);border-radius:8px"></div>'
++'<div class="row"><input id="lm" type="number" min="0" max="1440" value="60" style="width:90px;padding:8px;border:1px solid var(--line);border-radius:8px"> phút mỗi ngày (0 = chặn hẳn) <button class="p" id="lad">Thêm</button></div><div class="err" id="lerr"></div>'
++'<div class="mut" style="font-size:12px">Tên chương trình là tên tiến trình trong Trình quản lý tác vụ (bỏ đuôi .exe). Một số chương trình hệ thống được bảo vệ, không chặn được. Lưu ý: người có quyền trên máy vẫn có thể thoát Tau để bỏ chặn, đây là công cụ tự kiểm soát bản thân.</div></div>';
+$('limits').innerHTML=h;
+document.querySelectorAll('#limits input[data-i]').forEach(function(e){e.onchange=function(){RL[+e.dataset.i].min=Math.max(0,parseInt(e.value)||0);T.rulesSet(RL).then(drawLimits)}});
+document.querySelectorAll('#limits button[data-d]').forEach(function(b){b.onclick=function(){RL.splice(+b.dataset.d,1);T.rulesSet(RL).then(drawLimits)}});
+$('lad').onclick=function(){var p=($('lt').value||$('la').value).trim().replace(/\.exe$/i,'');if(!p){$('lerr').textContent='Hãy chọn hoặc gõ tên chương trình.';return}
+RL.push({p:p,min:Math.max(0,parseInt($('lm').value)||0)});T.rulesSet(RL).then(function(o){if(o.length<RL.length)$('lerr').textContent='Tên không hợp lệ, trùng, hoặc là chương trình hệ thống được bảo vệ.';else drawLimits()})}})}
 function drawSettings(){Promise.all([T.info(),T.settings()]).then(function(r){info=r[0];var s=r[1],st=info.status,k;
 if(st.s==='ok')k=st.daysLeft>36500?'🔑 Key vĩnh viễn (chủ sở hữu).':'🔑 Key còn '+st.daysLeft+' ngày.';else k='🔑 Chưa có key hợp lệ.';
 var h='<div class="card"><h2>Thông tin</h2><div><b>Chủ sở hữu: '+esc(info.owner)+'</b></div><div class="mut">Tau cho Windows · phiên bản '+esc(info.version)+'</div><div style="margin-top:6px">'+k+'</div>'

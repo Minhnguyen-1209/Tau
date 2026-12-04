@@ -10,5 +10,9 @@ contextBridge.exposeInMainWorld('tauDesk', {
   info: () => call('info'),
   openMail: () => call('mail'),
   fullscreen: (on) => call('fs', !!on),
+  rules: () => call('rules:get'),
+  rulesSet: (r) => call('rules:set', r),
+  blockMore: (p) => call('block:more', p),
+  blockClose: (p) => call('block:close', p),
   platform: process.platform,
 });
