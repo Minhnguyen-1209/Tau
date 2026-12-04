@@ -12,7 +12,9 @@ contextBridge.exposeInMainWorld('tauDesk', {
   fullscreen: (on) => call('fs', !!on),
   rules: () => call('rules:get'),
   rulesSet: (r) => call('rules:set', r),
-  blockMore: (p) => call('block:more', p),
-  blockClose: (p) => call('block:close', p),
+  cdSet: (v) => call('cd:set', v),
+  blockDone: (p) => call('block:done', p),
+  blockLeave: (p) => call('block:leave', p),
+  onPill: (f) => ipcRenderer.on('pill', (_e, t) => f(t)),
   platform: process.platform,
 });

@@ -25,36 +25,64 @@ function licStatus() {
 }
 
 // ---- Chặn chương trình & giới hạn thời gian (do chính người dùng đặt, hiển thị rõ ràng) ----
+// Giống bản điện thoại: hết giới hạn thì chờ N giây, sau đó được dùng M giây thực tế rồi lại phải chờ, có đếm số lần mở.
 const PROTECT = new Set(['explorer', 'tau', 'electron', 'winlogon', 'csrss', 'dwm', 'svchost', 'lsass', 'services', 'system', 'searchhost', 'shellexperiencehost', 'startmenuexperiencehost', 'textinputhost', 'sihost', 'taskmgr', 'logonui', 'fontdrvhost', 'wininit', 'ctfmon', 'applicationframehost']);
 const NAME_OK = /^[\w .\-]{1,60}$/;
 const todayKey = () => require('./lib/usage').dayKey();
 const rules = () => (store.rules || []).filter((r) => r && NAME_OK.test(r.p) && !PROTECT.has(String(r.p).toLowerCase()));
-function bonus(p) { const b = (store.bonus || {})[todayKey()] || {}; return b[String(p).toLowerCase()] || { sec: 0, n: 0 }; }
-let blockWin = null, warned = {};
-function killProc(name) {
-  if (process.platform !== 'win32' || !NAME_OK.test(name) || PROTECT.has(name.toLowerCase())) return;
-  execFile('taskkill', ['/IM', name + '.exe'], () => {});            // đóng nhẹ nhàng trước
-  setTimeout(() => execFile('taskkill', ['/IM', name + '.exe', '/F'], () => {}), 6000); // còn chạy thì đóng hẳn
-}
-function enforce(name) {
-  if (blockWin || !name || PROTECT.has(name.toLowerCase())) return;
-  const r = rules().find((x) => String(x.p).toLowerCase() === name.toLowerCase());
-  if (!r || licStatus().s !== 'ok') return;
-  const used = usage.todaySec(name), b = bonus(name);
-  const allowed = r.min * 60 + b.sec;
-  if (r.min === 0 || used >= allowed) return openBlock(name, r.min === 0 ? 'always' : 'limit', r.min, b.n);
-  const left = allowed - used, wk = todayKey() + name;
-  if (left <= 300 && !warned[wk]) {
-    warned[wk] = 1;
-    try { new (require('electron').Notification)({ title: 'Sắp hết giờ', body: nm(name) + ': còn khoảng ' + Math.ceil(left / 60) + ' phút trong giới hạn hôm nay.' }).show(); } catch (e) {}
-  }
-}
+const cd = () => Object.assign({ wait: 15, open: 60 }, store.cd || {});
+const opensOf = (p) => (((store.opens || {})[todayKey()]) || {})[String(p).toLowerCase()] || 0;
 const nm = (n) => n.charAt(0).toUpperCase() + n.slice(1);
-function openBlock(name, why, min, nExtra) {
+let blockWin = null, pillWin = null, warned = {}, gates = {}, lastTickAt = 0, pillName = '';
+
+function minimizeAll() {
+  if (process.platform !== 'win32') return;
+  execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(New-Object -ComObject Shell.Application).MinimizeAll()'], { windowsHide: true }, () => {});
+}
+function pill(text) {
+  if (!text) { if (pillWin) pillWin.hide(); return; }
+  if (!pillWin) {
+    pillWin = new BrowserWindow({ width: 230, height: 46, x: 20, y: 20, frame: false, transparent: true, alwaysOnTop: true, skipTaskbar: true, focusable: false, resizable: false, hasShadow: false, show: false, webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } });
+    pillWin.setIgnoreMouseEvents(true);
+    pillWin.setAlwaysOnTop(true, 'screen-saver');
+    pillWin.loadURL('tau://app/shell/pill.html');
+    pillWin.on('closed', () => { pillWin = null; });
+    pillWin.webContents.once('did-finish-load', () => { pillWin && pillWin.webContents.send('pill', text); pillWin && pillWin.showInactive(); });
+    return;
+  }
+  pillWin.webContents.send('pill', text);
+  if (!pillWin.isVisible()) pillWin.showInactive();
+}
+const fmt = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? h + 'g ' + m + 'p' : m + ' phút'; };
+
+function enforce(name) {
+  const now = Date.now(); const dt = lastTickAt ? Math.min(Math.max((now - lastTickAt) / 1000, 0), 5) : 0; lastTickAt = now;
+  if (blockWin) return;
+  if (!name || PROTECT.has(name.toLowerCase())) { pill(''); pillName = ''; return; }
+  const r = rules().find((x) => String(x.p).toLowerCase() === name.toLowerCase());
+  if (!r || licStatus().s !== 'ok') { pill(''); pillName = ''; return; }
+  const key = name.toLowerCase(), g = (gates[key] = gates[key] || { unLeft: 0 });
+  const used = usage.todaySec(name), restricted = r.min === 0 || used >= r.min * 60;
+  if (!restricted) {
+    const left = r.min * 60 - used;
+    pill(nm(name) + ' · ' + fmt(used) + ' / ' + r.min + 'p'); pillName = name;
+    const wk = todayKey() + key;
+    if (left <= 300 && !warned[wk]) { warned[wk] = 1; try { new (require('electron').Notification)({ title: 'Sắp hết giờ', body: nm(name) + ': còn khoảng ' + Math.ceil(left / 60) + ' phút trong giới hạn hôm nay.' }).show(); } catch (e) {} }
+    return;
+  }
+  if (g.unLeft > 0) {
+    g.unLeft -= dt;
+    if (g.unLeft > 0) { pill(nm(name) + ' · đã dùng ' + fmt(used) + ' · còn ' + Math.ceil(g.unLeft) + 's'); pillName = name; return; }
+    g.unLeft = 0;
+  }
+  pill(''); openBlock(name, r.min === 0 ? 'always' : 'limit', r.min, used);
+}
+function openBlock(name, why, min, used) {
+  const c = cd();
   blockWin = new BrowserWindow({ fullscreen: true, frame: false, alwaysOnTop: true, skipTaskbar: true, backgroundColor: '#FAF5F0', title: 'Tau', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } });
   blockWin.setAlwaysOnTop(true, 'screen-saver');
-  blockWin.loadURL('tau://app/shell/block.html?p=' + encodeURIComponent(name) + '&why=' + why + '&min=' + min + '&extra=' + Math.max(0, 2 - nExtra));
-  blockWin.on('closed', () => { blockWin = null; });
+  blockWin.loadURL('tau://app/shell/block.html?p=' + encodeURIComponent(name) + '&why=' + why + '&min=' + min + '&wait=' + c.wait + '&open=' + c.open + '&n=' + opensOf(name) + '&used=' + Math.round(used));
+  blockWin.on('closed', () => { blockWin = null; lastTickAt = 0; });
 }
 
 function serve() {
@@ -103,7 +131,7 @@ else {
       const k = (o) => { const d = new Date(Date.now() - o * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
       for (let i = 0; i < 7; i++) usage.data.days[k(i)] = { chrome: 4000 + i * 300, Code: 5000 - i * 200, Discord: 1200 + i * 90, WINWORD: 800 };
     }
-    ipcMain.handle('rules:get', () => ({ rules: rules(), known: usage.known(), used: Object.fromEntries(rules().map((r) => [r.p, Math.round(usage.todaySec(r.p))])), bonus: Object.fromEntries(rules().map((r) => [r.p, bonus(r.p).sec])), supported: process.platform === 'win32' || !!process.env.TAU_FAKE }));
+    ipcMain.handle('rules:get', () => ({ rules: rules(), known: usage.known(), used: Object.fromEntries(rules().map((r) => [r.p, Math.round(usage.todaySec(r.p))])), opens: Object.fromEntries(rules().map((r) => [r.p, opensOf(r.p)])), cd: cd(), supported: process.platform === 'win32' || !!process.env.TAU_FAKE }));
     ipcMain.handle('rules:set', (_e, list) => {
       const seen = new Set(); const out = [];
       for (const r of Array.isArray(list) ? list : []) {
@@ -113,14 +141,18 @@ else {
       }
       store.rules = out; save(); return out;
     });
-    ipcMain.handle('block:more', (_e, p) => {
-      const k = todayKey(), key = String(p).toLowerCase(); store.bonus = store.bonus || {};
-      for (const d of Object.keys(store.bonus)) if (d !== k) delete store.bonus[d];
-      const b = (store.bonus[k] = store.bonus[k] || {}); const x = (b[key] = b[key] || { sec: 0, n: 0 });
-      if (x.n < 2) { x.n++; x.sec += 300; save(); }
+    ipcMain.handle('cd:set', (_e, v) => {
+      store.cd = { wait: Math.max(5, Math.min(600, parseInt(v && v.wait, 10) || 15)), open: Math.max(10, Math.min(3600, parseInt(v && v.open, 10) || 60)) };
+      save(); return store.cd;
+    });
+    ipcMain.handle('block:done', (_e, p) => {
+      const k = todayKey(), key = String(p).toLowerCase(); store.opens = store.opens || {};
+      for (const d of Object.keys(store.opens)) if (d !== k) delete store.opens[d];
+      const o = (store.opens[k] = store.opens[k] || {}); o[key] = (o[key] || 0) + 1; save();
+      gates[key] = { unLeft: cd().open };
       if (blockWin) blockWin.close(); return true;
     });
-    ipcMain.handle('block:close', (_e, p) => { killProc(String(p)); if (blockWin) blockWin.close(); return true; });
+    ipcMain.handle('block:leave', (_e, p) => { gates[String(p).toLowerCase()] = { unLeft: 0 }; if (blockWin) blockWin.close(); minimizeAll(); return true; });
     ipcMain.handle('lic:status', () => licStatus());
     ipcMain.handle('lic:activate', async (_e, t) => {
       await refreshCfg(true);

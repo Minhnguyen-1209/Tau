@@ -1,17 +1,17 @@
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Tau</title><style>
 body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#FAF5F0;color:#1F2937;font:16px "Segoe UI",system-ui,sans-serif;text-align:center}
-.b{max-width:560px;padding:24px}h1{color:#C2410C;font-size:34px;margin:0 0 8px}.big{font-size:60px;font-weight:700;color:#C2410C;margin:14px 0}
-button{border:0;border-radius:12px;padding:14px 22px;margin:6px;font:inherit;font-weight:600;cursor:pointer}
-#a{background:#F26B1D;color:#fff}#m{background:#F3EDE6;color:#1F2937}button:disabled{opacity:.45;cursor:default}small{color:#6B7280}
-</style></head><body><div class="b"><h1 id="h"></h1><div id="d"></div><div class="big" id="c">20</div>
-<div><button id="a">Đóng chương trình ngay</button><button id="m"></button></div>
-<p><small>Giới hạn do chính bạn đặt trong Tau (mục Chặn &amp; giới hạn). Hãy lưu bài đang làm, Tau sẽ tự đóng chương trình khi đếm xong.</small></p></div>
+.b{max-width:560px;padding:24px}h1{color:#C2410C;font-size:34px;margin:0 0 8px}.big{font-size:110px;font-weight:700;color:#C2410C;margin:6px 0;line-height:1.1}
+button{border:0;border-radius:12px;padding:14px 22px;margin:8px;font:inherit;font-weight:600;cursor:pointer;background:#F3EDE6;color:#1F2937}small{color:#6B7280}
+</style></head><body><div class="b"><h1 id="h"></h1><div id="d"></div><div class="big" id="c"></div>
+<div id="o" style="color:#6B7280"></div><div><button id="l">Thôi, về màn hình chính</button></div>
+<p><small>Giới hạn do chính bạn đặt trong Tau (mục Chặn &amp; giới hạn).</small></p></div>
 <script>
-var q=new URLSearchParams(location.search),p=q.get('p'),why=q.get('why'),min=q.get('min'),ex=+q.get('extra'),n=20,T=window.tauDesk;
+var q=new URLSearchParams(location.search),p=q.get('p'),why=q.get('why'),min=q.get('min'),w=+q.get('wait'),op=+q.get('open'),n=+q.get('n'),used=+q.get('used'),T=window.tauDesk,left=w;
 function nm(s){return s.charAt(0).toUpperCase()+s.slice(1)}
 document.getElementById('h').textContent=why=='always'?nm(p)+' đang bị chặn':'Hết giờ cho '+nm(p);
-document.getElementById('d').textContent=why=='always'?'Bạn đã đặt chặn hẳn chương trình này.':'Hôm nay bạn đã dùng hết '+min+' phút cho chương trình này.';
-var m=document.getElementById('m');if(why=='always'||ex<=0){m.style.display='none'}else{m.disabled=true;m.textContent='Xin thêm 5 phút (còn '+ex+' lần)'}
-document.getElementById('a').onclick=function(){T.blockClose(p)};m.onclick=function(){T.blockMore(p)};
-var t=setInterval(function(){n--;document.getElementById('c').textContent=n;if(n<=10&&why!='always'&&ex>0)m.disabled=false;if(n<=0){clearInterval(t);T.blockClose(p)}},1000);
+document.getElementById('d').textContent=(why=='always'?'Bạn đã đặt chặn chương trình này.':'Hôm nay bạn đã dùng '+Math.round(used/60)+' phút (giới hạn '+min+' phút).')+' Chờ hết đếm ngược để mở lại.';
+document.getElementById('o').textContent='Hôm nay đã mở thêm '+n+' lần. Sau đếm ngược bạn được dùng '+op+' giây rồi app lại bị khoá.';
+var c=document.getElementById('c');c.textContent=left;
+var t=setInterval(function(){left--;c.textContent=Math.max(left,0);if(left<=0){clearInterval(t);T.blockDone(p)}},1000);
+document.getElementById('l').onclick=function(){clearInterval(t);T.blockLeave(p)};
 </script></body></html>

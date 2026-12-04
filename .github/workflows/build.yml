@@ -33,5 +33,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
-          name: Của tôi v${{ github.run_number }}
+          name: "[ĐIỆN THOẠI] Tau cho Android v${{ github.run_number }}"
           files: app/build/outputs/apk/debug/app-debug.apk

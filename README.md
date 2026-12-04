@@ -11,3 +11,7 @@ Dữ liệu chỉ lưu trên máy người dùng.
 - `tau-config.json`: thông báo, nhắc cập nhật và tạm tắt từng tính năng (`notes`, `games`, `health`, `science`, `english`, `files`). Công khai và minh bạch.
 
 Liên hệ chủ sở hữu: ripminh1209@gmail.com
+
+## Hai sản phẩm tách riêng
+- **Điện thoại (Android):** thư mục `app/`, Releases tiêu đề `[ĐIỆN THOẠI]`.
+- **Windows:** thư mục `desktop/`, Releases tiêu đề `[WINDOWS]`, xem `desktop/README.md`.
