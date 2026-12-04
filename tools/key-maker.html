@@ -14,7 +14,7 @@ small{color:#6B7280}
 <div class="card"><label>1. Khoá riêng (file tau-license-private.pem)</label>
 <input type="file" id="pemf" accept=".pem,.txt"><small id="ks">Chưa nạp khoá</small></div>
 <div class="card"><label>2. Tên người dùng / ghi chú</label><input id="who" placeholder="Ví dụ: Nam lớp 12A">
-<label>Thời hạn (tuỳ chỉnh)</label><div style="display:flex;gap:8px"><input id="mon" type="number" min="1" max="1800" value="90"><select id="unit" style="width:120px"><option value="d">ngày</option><option value="m">tháng</option></select></div>
+<label>Thời hạn (tuỳ chỉnh)</label><div style="display:flex;gap:8px"><input id="mon" type="number" min="1" max="1800" value="90"><select id="unit" style="width:120px"><option value="d">ngày</option><option value="m">tháng</option><option value="p">vĩnh viễn</option></select></div>
 <button id="mk">Tạo key</button><div id="out"></div></div>
 <div class="card"><b>Key đã cấp</b> <small>(bấm "Thu hồi" rồi sao chép danh sách vào tau-config.json trên GitHub)</small>
 <table id="tb"></table><label>Dòng cần dán vào tau-config.json</label><code id="rv">"revoked": []</code>
@@ -29,13 +29,13 @@ function loadPem(t){var b=atob(t.replace(/-----[^-]+-----/g,'').replace(/\s+/g,'
 return crypto.subtle.importKey('pkcs8',u,{name:'ECDSA',namedCurve:'P-256'},false,['sign']).then(function(k){key=k;document.getElementById('ks').textContent='Đã nạp khoá ✓'}).catch(function(){document.getElementById('ks').textContent='Khoá không đọc được'})}
 function be(n){return[(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255]}
 document.getElementById('mk').onclick=function(){if(!key){alert('Hãy nạp khoá riêng trước');return}
-var m=Math.max(1,Math.min(1800,parseInt(document.getElementById('mon').value)||90)),d=new Date();if(document.getElementById('unit').value=='m')d.setMonth(d.getMonth()+m);else d.setDate(d.getDate()+m);
+var m=Math.max(1,Math.min(1800,parseInt(document.getElementById('mon').value)||90)),d=new Date();var un=document.getElementById('unit').value;if(un=='m')d.setMonth(d.getMonth()+m);else if(un=='p')d=new Date(4000000*86400000);else d.setDate(d.getDate()+m);
 var exp=Math.floor(d.getTime()/86400000),id=(crypto.getRandomValues(new Uint32Array(1))[0]%2000000000)+1;
 var head=new Uint8Array(be(exp).concat(be(id))),msg=new Uint8Array([84,65,85,50].concat(Array.from(head)));
 crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,msg).then(function(sig){var raw=new Uint8Array(72);raw.set(head,0);raw.set(new Uint8Array(sig),8);
 var tok=dash(b32(raw)),who=document.getElementById('who').value||'(không tên)';
-L.unshift({id:id,who:who,tok:tok,exp:d.toLocaleDateString('vi-VN'),mon:m,rev:0});save();
-document.getElementById('out').innerHTML='<label>Key (gửi cho '+who+', hết hạn '+d.toLocaleDateString('vi-VN')+')</label><code id="tk">'+tok+'</code><button class="g" onclick="navigator.clipboard.writeText(document.getElementById(\'tk\').textContent)">Sao chép key</button>';render()})};
+L.unshift({id:id,who:who,tok:tok,exp:(un=='p'?'Vĩnh viễn':d.toLocaleDateString('vi-VN')),mon:m,rev:0});save();
+document.getElementById('out').innerHTML='<label>Key (gửi cho '+who+', hạn: '+(un=='p'?'vĩnh viễn':d.toLocaleDateString('vi-VN'))+')</label><code id="tk">'+tok+'</code><button class="g" onclick="navigator.clipboard.writeText(document.getElementById(\'tk\').textContent)">Sao chép key</button>';render()})};
 function render(){var h='<tr><th>Tên</th><th>Mã</th><th>Hết hạn</th><th></th></tr>';L.forEach(function(k,i){h+='<tr><td>'+k.who.replace(/</g,'&lt;')+'</td><td>'+k.id+'</td><td>'+k.exp+'</td><td>'+(k.rev?'<span class="rv">Đã thu hồi</span> <a href="#" data-i="'+i+'">hoàn tác</a>':'<a href="#" data-i="'+i+'">Thu hồi</a>')+'</td></tr>'});
 document.getElementById('tb').innerHTML=h;document.getElementById('rv').textContent='"revoked": ['+L.filter(function(k){return k.rev}).map(function(k){return k.id}).join(', ')+']';
 document.querySelectorAll('#tb a').forEach(function(a){a.onclick=function(e){e.preventDefault();var k=L[+a.dataset.i];k.rev=k.rev?0:1;save();render()}})}

@@ -734,7 +734,7 @@ class MainActivity : Activity() {
         g.addView(btn("Kích hoạt") {
             when (val x = LicenseGate.activate(this, et.text.toString())) {
                 is LicenseGate.S.Ok -> {
-                    Toast.makeText(this, "Đã kích hoạt, còn ${x.daysLeft} ngày", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, (if (x.daysLeft > 36500) "Đã kích hoạt vĩnh viễn" else "Đã kích hoạt, còn ${x.daysLeft} ngày"), Toast.LENGTH_LONG).show()
                     checkLicense()
                     buildSettings()
                 }
@@ -2080,7 +2080,7 @@ class MainActivity : Activity() {
         own.setPadding(0, dp(8), 0, 0)
         c.addView(own)
         val ls = LicenseGate.status(this)
-        c.addView(tv(if (ls is LicenseGate.S.Ok) "🔑 Key còn ${ls.daysLeft} ngày." else "🔑 Chưa có key hợp lệ.", 12f, false, mut))
+        c.addView(tv(if (ls is LicenseGate.S.Ok) (if (ls.daysLeft > 36500) "🔑 Key vĩnh viễn (chủ sở hữu)." else "🔑 Key còn ${ls.daysLeft} ngày.") else "🔑 Chưa có key hợp lệ.", 12f, false, mut))
         val off = OwnerGuard.official(this)
         c.addView(
             tv(
