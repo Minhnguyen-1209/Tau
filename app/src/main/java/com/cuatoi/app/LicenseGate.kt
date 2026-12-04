@@ -21,6 +21,7 @@ object LicenseGate {
         object None : S()
         object Bad : S()
         object Expired : S()
+        object Revoked : S()
         object ClockBack : S()
         class Ok(val daysLeft: Int) : S()
     }
@@ -53,18 +54,18 @@ object LicenseGate {
         return byteArrayOf(0x30, body.size.toByte()) + body
     }
 
-    /** Trả về số ngày hết hạn (từ 1970) nếu key đúng chữ ký, ngược lại null. */
-    private fun parse(token: String): Long? = try {
+    /** Trả về (ngày hết hạn từ 1970, mã key) nếu đúng chữ ký, ngược lại null. */
+    private fun parse(token: String): Pair<Long, Long>? = try {
         val raw = b32(token)
-        if (raw == null || raw.size != 68) null
+        if (raw == null || raw.size != 72) null
         else {
-            val exp = raw.copyOfRange(0, 4)
-            val msg = "TAU1".toByteArray() + exp
+            val head = raw.copyOfRange(0, 8)
+            val msg = "TAU2".toByteArray() + head
             val pk = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(android.util.Base64.decode(PUB, android.util.Base64.DEFAULT)))
             val sg = Signature.getInstance("SHA256withECDSA")
             sg.initVerify(pk)
             sg.update(msg)
-            if (sg.verify(der(raw.copyOfRange(4, 68)))) BigInteger(1, exp).toLong() else null
+            if (sg.verify(der(raw.copyOfRange(8, 72)))) Pair(BigInteger(1, head.copyOfRange(0, 4)).toLong(), BigInteger(1, head.copyOfRange(4, 8)).toLong()) else null
         }
     } catch (e: Exception) {
         null
@@ -74,7 +75,8 @@ object LicenseGate {
         val p = Store.p(c)
         val token = p.getString(K_TOKEN, "") ?: ""
         if (token.isEmpty()) return S.None
-        val expDay = parse(token) ?: return S.Bad
+        val (expDay, id) = parse(token) ?: return S.Bad
+        if (RemoteConfig.revoked(c).contains(id)) return S.Revoked
         val now = System.currentTimeMillis()
         val seen = p.getLong(K_SEEN, 0L)
         if (now < seen - 2 * DAY) return S.ClockBack
@@ -87,7 +89,8 @@ object LicenseGate {
 
     /** true nếu key đúng và chưa hết hạn (và đã lưu lại). */
     fun activate(c: Context, token: String): S {
-        val expDay = parse(token) ?: return S.Bad
+        val (expDay, id) = parse(token) ?: return S.Bad
+        if (RemoteConfig.revoked(c).contains(id)) return S.Revoked
         if (expDay - System.currentTimeMillis() / DAY < 0) return S.Expired
         Store.p(c).edit().putString(K_TOKEN, token.trim()).apply()
         return status(c)

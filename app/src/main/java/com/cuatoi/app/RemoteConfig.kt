@@ -19,10 +19,10 @@ object RemoteConfig {
         JSONObject()
     }
 
-    /** Gọi trong luồng nền. Tối đa 6 giờ một lần. */
+    /** Gọi trong luồng nền. Tối đa 1 giờ một lần. */
     fun refresh(c: Context, force: Boolean = false) {
         val now = System.currentTimeMillis()
-        if (!force && now - Store.p(c).getLong(KEY_AT, 0L) < 6 * 3600_000L) return
+        if (!force && now - Store.p(c).getLong(KEY_AT, 0L) < 3600_000L) return
         try {
             val con = java.net.URL(URL).openConnection() as java.net.HttpURLConnection
             con.connectTimeout = 6000
@@ -34,6 +34,12 @@ object RemoteConfig {
             }
         } catch (e: Exception) {
         }
+    }
+
+    /** Danh sách mã key bị chủ sở hữu thu hồi (đọc từ bản đã lưu, offline vẫn dùng được). */
+    fun revoked(c: Context): List<Long> {
+        val a = cfg(c).optJSONArray("revoked") ?: return emptyList()
+        return (0 until a.length()).map { a.optLong(it, -1L) }
     }
 
     fun notice(c: Context): String = cfg(c).optString("notice", "")

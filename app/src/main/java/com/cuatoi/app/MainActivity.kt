@@ -710,10 +710,11 @@ class MainActivity : Activity() {
         g.setPadding(dp(24), dp(60), dp(24), dp(24))
         g.addView(tv("Tau", 28f, true, deep))
         val why = when (st) {
+            is LicenseGate.S.Revoked -> "Key này đã bị chủ sở hữu ($OWNER_NAME) thu hồi. Hãy liên hệ để nhận key mới."
             is LicenseGate.S.Expired -> "Key của bạn đã hết hạn. Hãy nhập key mới do chủ sở hữu ($OWNER_NAME) cấp."
             is LicenseGate.S.ClockBack -> "Đồng hồ máy bị chỉnh lùi. Hãy đặt lại ngày giờ đúng rồi mở lại app."
             is LicenseGate.S.Bad -> "Key đã lưu không hợp lệ. Hãy nhập lại."
-            else -> "Nhập key do chủ sở hữu ($OWNER_NAME) cấp để dùng app. Mỗi key dùng được 3 tháng."
+            else -> "Nhập key do chủ sở hữu ($OWNER_NAME) cấp để dùng app. Thời hạn ghi trong key."
         }
         val m = tv(why, 14f, false)
         m.setPadding(0, dp(12), 0, dp(12))
@@ -737,6 +738,7 @@ class MainActivity : Activity() {
                     checkLicense()
                     buildSettings()
                 }
+                is LicenseGate.S.Revoked -> err.text = "Key này đã bị thu hồi."
                 is LicenseGate.S.Expired -> err.text = "Key này đã hết hạn."
                 is LicenseGate.S.ClockBack -> err.text = "Đồng hồ máy bị chỉnh lùi."
                 else -> err.text = "Key không đúng. Kiểm tra lại từng ký tự."
@@ -757,6 +759,7 @@ class MainActivity : Activity() {
         if (needNotifPerm()) askNotif()
         Thread {
             RemoteConfig.refresh(applicationContext)
+            runOnUiThread { checkLicense() }
             val had = Updater.available(applicationContext)
             Updater.check(applicationContext, false)
             if (!had && Updater.available(applicationContext)) runOnUiThread { if (tab == 0 || tab == 1 || tab == 9) refresh() }

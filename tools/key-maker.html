@@ -1,0 +1,44 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tau · Trang tạo key</title>
+<style>
+body{font:15px system-ui,sans-serif;background:#FAF5F0;color:#1F2937;max-width:760px;margin:0 auto;padding:16px}
+h1{color:#C2410C;margin:.2em 0}.card{background:#fff;border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 1px 3px #0001}
+label{display:block;margin:8px 0 4px;font-weight:600}input,textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #ddd;border-radius:8px;font:inherit}
+button{background:#F26B1D;color:#fff;border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;margin:6px 6px 0 0}
+button.g{background:#eee;color:#333}code,pre{word-break:break-all;white-space:pre-wrap;background:#f3f4f6;padding:8px;border-radius:8px;display:block}
+table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #eee;text-align:left;font-size:13px}.rv{color:#B91C1C;font-weight:700}
+small{color:#6B7280}
+</style></head><body>
+<h1>Tau · Trang tạo key</h1>
+<small>Chạy hoàn toàn trên máy bạn (mở file này bằng trình duyệt). Khoá riêng không rời khỏi trang này. Danh sách key đã cấp lưu trong trình duyệt này.</small>
+<div class="card"><label>1. Khoá riêng (file tau-license-private.pem)</label>
+<input type="file" id="pemf" accept=".pem,.txt"><small id="ks">Chưa nạp khoá</small></div>
+<div class="card"><label>2. Tên người dùng / ghi chú</label><input id="who" placeholder="Ví dụ: Nam lớp 12A">
+<label>Thời hạn (số tháng, tuỳ chỉnh)</label><input id="mon" type="number" min="1" max="60" value="3">
+<button id="mk">Tạo key</button><div id="out"></div></div>
+<div class="card"><b>Key đã cấp</b> <small>(bấm "Thu hồi" rồi sao chép danh sách vào tau-config.json trên GitHub)</small>
+<table id="tb"></table><label>Dòng cần dán vào tau-config.json</label><code id="rv">"revoked": []</code>
+<button class="g" id="cp">Sao chép dòng này</button></div>
+<script>
+var key=null,L=[];try{L=JSON.parse(localStorage.getItem('tau_keys')||'[]')}catch(e){}
+function save(){try{localStorage.setItem('tau_keys',JSON.stringify(L))}catch(e){}}
+function b32(b){var a='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567',o='',bits=0,v=0;for(var i=0;i<b.length;i++){v=(v<<8)|b[i];bits+=8;while(bits>=5){bits-=5;o+=a[(v>>bits)&31]}v&=(1<<bits)-1}if(bits)o+=a[(v<<(5-bits))&31];return o}
+function dash(s){return s.match(/.{1,5}/g).join('-')}
+document.getElementById('pemf').onchange=function(e){var f=e.target.files[0];if(!f)return;f.text().then(loadPem)};
+function loadPem(t){var b=atob(t.replace(/-----[^-]+-----/g,'').replace(/\s+/g,''));var u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+return crypto.subtle.importKey('pkcs8',u,{name:'ECDSA',namedCurve:'P-256'},false,['sign']).then(function(k){key=k;document.getElementById('ks').textContent='Đã nạp khoá ✓'}).catch(function(){document.getElementById('ks').textContent='Khoá không đọc được'})}
+function be(n){return[(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255]}
+document.getElementById('mk').onclick=function(){if(!key){alert('Hãy nạp khoá riêng trước');return}
+var m=Math.max(1,Math.min(60,parseInt(document.getElementById('mon').value)||3)),d=new Date();d.setMonth(d.getMonth()+m);
+var exp=Math.floor(d.getTime()/86400000),id=(crypto.getRandomValues(new Uint32Array(1))[0]%2000000000)+1;
+var head=new Uint8Array(be(exp).concat(be(id))),msg=new Uint8Array([84,65,85,50].concat(Array.from(head)));
+crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,msg).then(function(sig){var raw=new Uint8Array(72);raw.set(head,0);raw.set(new Uint8Array(sig),8);
+var tok=dash(b32(raw)),who=document.getElementById('who').value||'(không tên)';
+L.unshift({id:id,who:who,tok:tok,exp:d.toLocaleDateString('vi-VN'),mon:m,rev:0});save();
+document.getElementById('out').innerHTML='<label>Key (gửi cho '+who+', hết hạn '+d.toLocaleDateString('vi-VN')+')</label><code id="tk">'+tok+'</code><button class="g" onclick="navigator.clipboard.writeText(document.getElementById(\'tk\').textContent)">Sao chép key</button>';render()})};
+function render(){var h='<tr><th>Tên</th><th>Mã</th><th>Hết hạn</th><th></th></tr>';L.forEach(function(k,i){h+='<tr><td>'+k.who.replace(/</g,'&lt;')+'</td><td>'+k.id+'</td><td>'+k.exp+'</td><td>'+(k.rev?'<span class="rv">Đã thu hồi</span> <a href="#" data-i="'+i+'">hoàn tác</a>':'<a href="#" data-i="'+i+'">Thu hồi</a>')+'</td></tr>'});
+document.getElementById('tb').innerHTML=h;document.getElementById('rv').textContent='"revoked": ['+L.filter(function(k){return k.rev}).map(function(k){return k.id}).join(', ')+']';
+document.querySelectorAll('#tb a').forEach(function(a){a.onclick=function(e){e.preventDefault();var k=L[+a.dataset.i];k.rev=k.rev?0:1;save();render()}})}
+document.getElementById('cp').onclick=function(){navigator.clipboard.writeText(document.getElementById('rv').textContent)};
+render();window.__loadPem=loadPem;
+</script></body></html>
