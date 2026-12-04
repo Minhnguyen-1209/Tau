@@ -1998,6 +1998,39 @@ class MainActivity : Activity() {
             )
         })
 
+        aboutCard(ll)
+    }
+
+    /** Giới thiệu, bản quyền và quyền riêng tư. Tên chủ sở hữu viết cứng trong mã, người dùng không sửa hay xoá được trong app. */
+    private fun aboutCard(ll: LinearLayout) {
+        val c = card()
+        c.addView(tv("Giới thiệu & bản quyền", 16f, true))
+        val ver = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+        c.addView(tv("Tau" + (if (ver.isNotEmpty()) " · phiên bản $ver" else ""), 13f, false, mut))
+        val own = tv("Chủ sở hữu: $OWNER_NAME", 15f, true)
+        own.setPadding(0, dp(8), 0, 0)
+        c.addView(own)
+        c.addView(tv("© $COPYRIGHT_YEAR $OWNER_NAME. Bảo lưu mọi quyền. Không được sao chép, sửa đổi, phát hành lại hoặc dùng cho mục đích thương mại khi chưa có sự đồng ý bằng văn bản của chủ sở hữu.", 12f, false, mut))
+        val pv = tv("Quyền riêng tư", 14f, true)
+        pv.setPadding(0, dp(10), 0, 0)
+        c.addView(pv)
+        c.addView(
+            tv(
+                "• Dữ liệu (thời gian dùng, ghi chú, từ vựng, chi tiêu, thông tin cá nhân...) chỉ lưu trên máy bạn, Tau không gửi đi đâu.\n" +
+                    "• Quyền xem thời gian dùng app: để thống kê và giới hạn.\n" +
+                    "• Quyền hiển thị trên app khác: để hiện ô thời gian và màn hình chặn.\n" +
+                    "• Quyền Trợ năng (nếu bạn bật): chỉ đọc tên app đang mở, không đọc nội dung màn hình.\n" +
+                    "• Nhật ký app chỉ được gửi khi chính bạn bấm sao chép và gửi.\n" +
+                    "• Tính calo và lời khuyên sức khoẻ chỉ là ước tính, không thay thế bác sĩ.",
+                12f, false, mut
+            )
+        )
+        ll.addView(c)
+    }
+
+    companion object {
+        const val OWNER_NAME = "Nguyễn Tuấn Minh"
+        const val COPYRIGHT_YEAR = "2026"
     }
 
     private fun editEnt() {
