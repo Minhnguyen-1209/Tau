@@ -1,2 +1,5 @@
 tau-private/
 *.pem
+desktop/node_modules/
+desktop/dist/
+desktop/pages/
