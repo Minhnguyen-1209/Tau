@@ -22,6 +22,9 @@ jobs:
           node-version: 20
       - name: Install
         run: npm ci
+      - name: Ghi số bản
+        shell: bash
+        run: echo '{"build":${{ github.run_number }}}' > build-info.json
       - name: Build portable exe
         run: npm run dist
         env:

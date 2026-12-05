@@ -36,7 +36,7 @@ a{color:var(--deep);cursor:pointer}label.c{display:flex;gap:8px;align-items:cent
 <button class="tab" data-t="science">➗ Toán &amp; Lý</button>
 <button class="tab" data-t="notes">📝 Ghi chú &amp; chi tiêu</button>
 <button class="tab" data-t="games">🎮 Trò chơi</button>
-<div class="sp"></div><button class="tab" data-t="settings">⚙ Cài đặt</button><small id="ver"></small></div>
+<div class="sp"></div><div id="ub" style="display:none;margin:0 4px 8px;padding:10px;background:#FFF1E6;border-radius:10px;font-size:13px"><b id="ut"></b><br><button class="p" id="ui" style="margin-top:6px;padding:6px 12px">Cập nhật ngay</button></div><button class="tab" data-t="settings">⚙ Cài đặt</button><small id="ver"></small></div>
 <div id="main">
  <div class="pg" id="p-stats"><div class="wrap" id="stats"></div></div>
  <div class="pg" id="p-limits"><div class="wrap" id="limits"></div></div>
@@ -103,11 +103,12 @@ var h='<div class="card"><h2>Thông tin</h2><div><b>Chủ sở hữu: '+esc(info
 +'<div style="margin-top:6px">✉ Liên hệ chủ sở hữu: <a id="sm">'+esc(info.email)+'</a></div>'
 +(info.cfg.notice?'<div style="margin-top:8px">📢 Thông báo từ chủ sở hữu: '+esc(info.cfg.notice)+'</div>':'')
 +'<p class="mut" style="font-size:12px;margin-bottom:0">© '+esc(info.year)+' '+esc(info.owner)+'. Bảo lưu mọi quyền. Không sao chép, sửa hay chia sẻ lại khi chưa được phép.</p></div>'
++'<div class="card"><h2>Cập nhật</h2><div id="updinfo" class="mut">Chưa kiểm tra.</div><button class="g" id="ucb" style="margin-top:8px">Kiểm tra cập nhật</button><div class="mut" style="font-size:12px;margin-top:6px">Tau tự kiểm tra mỗi vài giờ. Bản mới gồm cả nội dung học và trò chơi mới. Dữ liệu của bạn được giữ nguyên.</div></div>'
 +'<div class="card"><h2>Tuỳ chọn</h2><label class="c"><input type="checkbox" id="o1"'+(s.autostart?' checked':'')+'> Tự mở Tau khi bật máy</label>'
 +'<label class="c"><input type="checkbox" id="o2"'+(s.tray?' checked':'')+'> Đóng cửa sổ thì Tau vẫn chạy ở khay hệ thống (để tiếp tục đo thời gian)</label>'
 +'<button class="g" id="rs">Xoá dữ liệu thống kê</button></div>'
 +'<div class="card"><h2>Quyền riêng tư</h2><ul class="mut" style="margin:0;padding-left:20px"><li>Mọi dữ liệu (ghi chú, chi tiêu, thống kê) lưu trên máy này.</li><li>Thống kê chỉ gồm tên chương trình và thời gian.</li><li>Thỉnh thoảng Tau tải một tệp cấu hình công khai của chủ sở hữu (thông báo, thu hồi key, tạm tắt tính năng). Tau không gửi dữ liệu nào của bạn lên.</li></ul></div>';
-$('settings').innerHTML=h;$('sm').onclick=T.openMail;
+$('settings').innerHTML=h;$('sm').onclick=T.openMail;$('ucb').onclick=function(){$('updinfo').textContent='Đang kiểm tra…';T.updCheck()};if(UP)T.updCheck();
 function sv(){T.setSettings({autostart:$('o1').checked,tray:$('o2').checked})}$('o1').onchange=sv;$('o2').onchange=sv;
 $('rs').onclick=function(){if($('rs').dataset.c){T.usageReset();$('rs').textContent='Đã xoá';$('rs').dataset.c=''}else{$('rs').dataset.c=1;$('rs').textContent='Bấm lần nữa để xác nhận xoá'}}})}
 var WHY={none:'Nhập key do chủ sở hữu cấp để dùng app. Thời hạn ghi trong key.',bad:'Key đã lưu không hợp lệ. Hãy nhập lại.',expired:'Key của bạn đã hết hạn. Hãy nhập key mới.',revoked:'Key này đã bị chủ sở hữu thu hồi. Hãy liên hệ để nhận key mới.',clock:'Đồng hồ máy bị chỉnh lùi. Hãy đặt lại ngày giờ đúng rồi mở lại app.'};
@@ -115,5 +116,10 @@ function gate(st){OK=st.s==='ok';$('gate').style.display=OK?'none':'flex';if(!OK
 function check(){return Promise.all([T.licStatus(),T.info()]).then(function(r){info=r[1];gate(r[0]);if(OK)show(cur);else document.querySelectorAll('.pg').forEach(function(p){p.classList.remove('on')})})}
 $('gok').onclick=function(){$('gerr').textContent='';T.licActivate($('gtok').value).then(function(st){if(st.s==='ok'){$('gtok').value='';check()}else $('gerr').textContent={expired:'Key này đã hết hạn.',revoked:'Key này đã bị thu hồi.',clock:'Đồng hồ máy bị chỉnh lùi.'}[st.s]||'Key không đúng. Kiểm tra lại từng ký tự.'})};
 T.info().then(function(i){$('ver').textContent='v'+i.version;$('gmail').textContent=i.email;$('gmail').onclick=T.openMail});
+var UP=null;
+T.onUpd(function(o){if(o.progress!==undefined){$('ut').textContent='Đang tải… '+Math.round(o.progress*100)+'%';return}UP=o;
+if(o.available){$('ub').style.display='block';$('ut').textContent='Có bản mới (số '+o.latest.build+')';$('ui').style.display=o.canInstall?'':'none';if(!o.canInstall)$('ut').textContent+=' – hãy tải lại file từ GitHub'}else $('ub').style.display='none';
+if($('updinfo'))$('updinfo').textContent=o.error?'Không kiểm tra được (kiểm tra mạng).':o.available?'Có bản mới: số '+o.latest.build+' (bạn đang dùng số '+o.current+').':'Bạn đang dùng bản mới nhất.'});
+$('ui').onclick=function(){$('ui').style.display='none';$('ut').textContent='Đang tải…';T.updInstall().then(function(r){if(!r.ok){$('ut').textContent='Lỗi: '+r.msg;$('ui').style.display='';$('ui').textContent='Thử lại'}else if(r.dry)$('ut').textContent='Đã tải xong (thử nghiệm)';else $('ut').textContent='Đang khởi động lại…'})};
 check();setInterval(check,600000);
 </script></body></html>

@@ -3,3 +3,4 @@ tau-private/
 desktop/node_modules/
 desktop/dist/
 desktop/pages/
+desktop/build-info.json

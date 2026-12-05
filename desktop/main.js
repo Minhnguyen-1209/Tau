@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain, protocol, net, shell, Tray, Menu, powerMonitor, nativeImage } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url');
-const license = require('./lib/license'), { Usage } = require('./lib/usage'), { fetchCfg } = require('./lib/remote');
+const updater = require('./lib/updater'), license = require('./lib/license'), { Usage } = require('./lib/usage'), { fetchCfg } = require('./lib/remote');
 
 const OWNER = 'Nguyễn Tuấn Minh', EMAIL = 'ripminh1209@gmail.com', YEAR = '2026';
 protocol.registerSchemesAsPrivileged([{ scheme: 'tau', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -153,6 +153,20 @@ else {
       if (blockWin) blockWin.close(); return true;
     });
     ipcMain.handle('block:leave', (_e, p) => { gates[String(p).toLowerCase()] = { unLeft: 0 }; if (blockWin) blockWin.close(); minimizeAll(); return true; });
+    let upd = null;
+    const sendUpd = (o) => { if (win && !win.isDestroyed()) win.webContents.send('upd', o); };
+    const doCheck = async () => { try { upd = await updater.check(); } catch (e) { upd = { error: String(e.message || e) }; } sendUpd(upd); return upd; };
+    ipcMain.handle('upd:check', () => doCheck());
+    ipcMain.handle('upd:install', async () => {
+      try {
+        if (!upd || !upd.available || !upd.canInstall) return { ok: false, msg: 'Không có bản mới hoặc không cài tự động được.' };
+        const tmp = await updater.download(upd.latest, (p) => sendUpd({ progress: p }));
+        if (process.env.TAU_UPDATE_DRYRUN) return { ok: true, dry: tmp };
+        if (updater.installAndRestart(tmp)) { quitting = true; setTimeout(() => app.quit(), 300); }
+        return { ok: true };
+      } catch (e) { return { ok: false, msg: String(e.message || e) }; }
+    });
+    setTimeout(doCheck, 4000); setInterval(doCheck, 3 * 3600000);
     ipcMain.handle('lic:status', () => licStatus());
     ipcMain.handle('lic:activate', async (_e, t) => {
       await refreshCfg(true);
@@ -169,7 +183,7 @@ else {
       try { app.setLoginItemSettings({ openAtLogin: store.settings.autostart }); } catch (e) {}
       return store.settings;
     });
-    ipcMain.handle('info', () => ({ version: app.getVersion(), owner: OWNER, email: EMAIL, year: YEAR, cfg: store.cfg || {}, status: licStatus() }));
+    ipcMain.handle('info', () => ({ version: app.getVersion() + (updater.buildNumber() ? '.' + updater.buildNumber() : ''), owner: OWNER, email: EMAIL, year: YEAR, cfg: store.cfg || {}, status: licStatus() }));
     ipcMain.handle('mail', () => shell.openExternal('mailto:' + EMAIL));
     ipcMain.handle('fs', (_e, on) => { if (win) win.setFullScreen(on); return true; });
     createWindow(); makeTray();

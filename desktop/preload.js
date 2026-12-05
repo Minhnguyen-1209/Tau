@@ -16,5 +16,8 @@ contextBridge.exposeInMainWorld('tauDesk', {
   blockDone: (p) => call('block:done', p),
   blockLeave: (p) => call('block:leave', p),
   onPill: (f) => ipcRenderer.on('pill', (_e, t) => f(t)),
+  updCheck: () => call('upd:check'),
+  updInstall: () => call('upd:install'),
+  onUpd: (f) => ipcRenderer.on('upd', (_e, o) => f(o)),
   platform: process.platform,
 });

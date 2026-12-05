@@ -14,7 +14,7 @@
   "build": {
     "appId": "com.cuatoi.tau.desktop",
     "productName": "Tau",
-    "files": ["main.js", "preload.js", "lib/**", "shell/**", "pages/**", "icon.png"],
+    "files": ["main.js", "preload.js", "lib/**", "shell/**", "pages/**", "icon.png", "build-info.json"],
     "win": { "icon": "icon.png", "target": ["portable"] },
     "portable": { "artifactName": "Tau-Windows.exe" }
   },
