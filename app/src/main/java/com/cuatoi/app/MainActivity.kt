@@ -711,7 +711,6 @@ class MainActivity : Activity() {
         initStickerLayer(rootF)
         setContentView(rootF)
         rootView = rootF
-        rootF.post { showPlaced() }
         showTab(10)
         checkLicense()
     }
@@ -974,19 +973,172 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun profBar(ll: LinearLayout, label: String, value: String, pct: Int) {
+        val r = LinearLayout(this)
+        r.orientation = LinearLayout.VERTICAL
+        r.setPadding(0, dp(6), 0, dp(4))
+        val t = LinearLayout(this)
+        t.addView(tv(label, 13f, false, ink), LinearLayout.LayoutParams(0, -2, 1f))
+        t.addView(tv(value, 13f, true, deep))
+        r.addView(t)
+        val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        pb.max = 100
+        pb.progress = Math.max(0, Math.min(100, pct))
+        pb.progressTintList = ColorStateList.valueOf(orange)
+        r.addView(pb, LinearLayout.LayoutParams(-1, dp(8)).also { it.topMargin = dp(4) })
+        ll.addView(r, LinearLayout.LayoutParams(-1, -2))
+    }
+
     private fun buildProfile() {
         val ll = lProf
         ll.removeAllViews()
+        val sp = Store.p(this)
+        val pr = try { JSONObject(sp.getString("prof", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+        val name = sp.getString("prof_name", "") ?: ""
+        val avatars = arrayOf("🙂", "😎", "🦊", "🐱", "🐶", "🐼", "🚀", "📚")
+        val av = sp.getString("prof_av", "🙂") ?: "🙂"
+        val subjects = arrayOf("Toán", "Vật lý", "Hóa học", "Sinh học", "Tiếng Anh", "Văn", "Lịch sử", "Tin học")
+        val chosen = try { JSONArray(sp.getString("prof_sub", "[]")) } catch (e: Exception) { JSONArray() }
+        val gStudy = sp.getInt("goal_study", 0)
+        val gSleep = sp.getInt("goal_sleep", 0)
+        val gWater = sp.getInt("goal_water", 0)
+
         val ttl = tv("Hồ sơ cá nhân", 22f, true)
         ttl.setPadding(0, dp(8), 0, dp(10))
         ll.addView(ttl)
+
+        // Thẻ đầu: ảnh đại diện, tên, mức hoàn thiện
+        val hc = card()
+        val hr = LinearLayout(this)
+        hr.gravity = Gravity.CENTER_VERTICAL
+        val avT = tv(av, 30f)
+        avT.gravity = Gravity.CENTER
+        val ag = GradientDrawable()
+        ag.shape = GradientDrawable.OVAL
+        ag.setColor(Color.parseColor("#FFF0E2"))
+        avT.background = ag
+        avT.setOnClickListener {
+            val i = (avatars.indexOf(av) + 1) % avatars.size
+            sp.edit().putString("prof_av", avatars[i]).apply()
+            buildProfile()
+        }
+        hr.addView(avT, LinearLayout.LayoutParams(dp(64), dp(64)))
+        val nc = LinearLayout(this)
+        nc.orientation = LinearLayout.VERTICAL
+        nc.setPadding(dp(14), 0, 0, 0)
+        nc.addView(tv(if (name.isEmpty()) "Chưa đặt tên" else name, 18f, true))
+        val bits = listOf(
+            pr.optDouble("age", 0.0).takeIf { it > 0 }?.let { "${it.toInt()} tuổi" },
+            pr.optDouble("h", 0.0).takeIf { it > 0 }?.let { "${it.toInt()} cm" },
+            pr.optDouble("w", 0.0).takeIf { it > 0 }?.let { "${it.toInt()} kg" }
+        ).filterNotNull().joinToString(" · ")
+        nc.addView(tv(if (bits.isEmpty()) "Chạm biểu tượng để đổi ảnh đại diện" else bits, 12f, false, mut))
+        val hh = pr.optDouble("h", 0.0)
+        val ww = pr.optDouble("w", 0.0)
+        if (hh > 0 && ww > 0) nc.addView(tv(String.format("Chỉ số BMI: %.1f", ww / ((hh / 100) * (hh / 100))), 12f, true, deep))
+        hr.addView(nc, LinearLayout.LayoutParams(0, -2, 1f))
+        hr.addView(seg("Sửa tên", false) {
+            val et = EditText(this)
+            et.setText(name)
+            et.hint = "Tên hiển thị"
+            AlertDialog.Builder(this).setTitle("Tên của bạn").setView(et)
+                .setPositiveButton("Lưu") { _, _ -> sp.edit().putString("prof_name", et.text.toString().trim()).apply(); buildProfile() }
+                .setNegativeButton("Huỷ", null).show()
+        })
+        hc.addView(hr)
+        var filled = 0
+        if (name.isNotEmpty()) filled++
+        if (pr.optDouble("age", 0.0) > 0) filled++
+        if (hh > 0) filled++
+        if (ww > 0) filled++
+        if (gStudy > 0 || gSleep > 0 || gWater > 0) filled++
+        if (chosen.length() > 0) filled++
+        profBar(hc, "Mức hoàn thiện hồ sơ", "${filled * 100 / 6}%", filled * 100 / 6)
+        ll.addView(hc)
+
+        // Thành tích hôm nay và tuần này
+        if (folds["Thành tích"] == null) folds["Thành tích"] = true
+        val now0 = System.currentTimeMillis()
+        val t0 = T.dayStart(now0)
+        val hist = Store.focusHist(this)
+        var todayMin = 0L
+        var min7 = 0L
+        val days = HashSet<Long>()
+        for (i in 0 until hist.length()) {
+            val o = hist.getJSONObject(i)
+            val st = o.getLong("s")
+            days.add(T.dayStart(st))
+            if (st >= t0) todayMin += o.getLong("d")
+            if (st >= T.addDays(t0, -6)) min7 += o.getLong("d")
+        }
+        var streak = 0
+        var dd = if (days.contains(t0)) t0 else T.addDays(t0, -1)
+        while (days.contains(dd)) {
+            streak++
+            dd = T.addDays(dd, -1)
+        }
+        val tasks = loadTasks()
+        var tdone = 0
+        for (i in 0 until tasks.length()) if (tasks.getJSONObject(i).optBoolean("done")) tdone++
+        val ac = foldCard(ll, "Thành tích", "Tập trung, công việc và nhãn dán")
+        profBar(ac, "Tập trung hôm nay", "$todayMin phút" + (if (gStudy > 0) " / $gStudy" else ""), if (gStudy > 0) (todayMin * 100 / gStudy).toInt() else Math.min(100, (todayMin * 100 / 60).toInt()))
+        profBar(ac, "Tập trung 7 ngày gần nhất", "$min7 phút", Math.min(100, (min7 * 100 / 300).toInt()))
+        profBar(ac, "Chuỗi ngày tập trung", "$streak ngày", Math.min(100, streak * 100 / 7))
+        profBar(ac, "Công việc hôm nay", "$tdone/${tasks.length()}", if (tasks.length() > 0) tdone * 100 / tasks.length() else 0)
+        val nst = stickerFiles().size
+        profBar(ac, "Nhãn dán đã tạo", "$nst", Math.min(100, nst * 100 / 10))
+
         profCard(ll)
+
+        val gc = foldCard(ll, "Mục tiêu cá nhân", if (gStudy + gSleep + gWater > 0) "Đã đặt" else "Chưa đặt")
+        gc.addView(tv("Đặt mục tiêu để Tau so sánh trong phần Thành tích. Chỉ lưu trên máy bạn.", 12f, false, mut))
+        fun numField(hint: String, v: Int): EditText {
+            val e = EditText(this)
+            e.inputType = InputType.TYPE_CLASS_NUMBER
+            e.hint = hint
+            if (v > 0) e.setText(v.toString())
+            gc.addView(e)
+            return e
+        }
+        val e1 = numField("Học / tập trung mỗi ngày (phút)", gStudy)
+        val e2 = numField("Ngủ mỗi đêm (giờ)", gSleep)
+        val e3 = numField("Nước uống mỗi ngày (ml)", gWater)
+        gc.addView(btn("Lưu mục tiêu") {
+            sp.edit().putInt("goal_study", e1.text.toString().toIntOrNull() ?: 0)
+                .putInt("goal_sleep", e2.text.toString().toIntOrNull() ?: 0)
+                .putInt("goal_water", e3.text.toString().toIntOrNull() ?: 0).apply()
+            Toast.makeText(this, "Đã lưu mục tiêu.", Toast.LENGTH_SHORT).show()
+            folds["Mục tiêu cá nhân"] = false
+            buildProfile()
+        })
+
+        val sel = HashSet<String>()
+        for (i in 0 until chosen.length()) sel.add(chosen.optString(i))
+        val sc = foldCard(ll, "Môn học yêu thích", if (sel.isEmpty()) "Chưa chọn" else sel.joinToString(", "))
+        sc.addView(tv("Chạm để chọn hoặc bỏ chọn các môn bạn quan tâm.", 12f, false, mut))
+        var rowL: LinearLayout? = null
+        for ((i, sj) in subjects.withIndex()) {
+            if (i % 2 == 0) {
+                rowL = LinearLayout(this)
+                sc.addView(rowL, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
+            }
+            rowL!!.addView(seg((if (sel.contains(sj)) "✔ " else "") + sj, sel.contains(sj)) {
+                if (!sel.remove(sj)) sel.add(sj)
+                sp.edit().putString("prof_sub", JSONArray(sel.toList()).toString()).apply()
+                folds["Môn học yêu thích"] = true
+                buildProfile()
+            }, LinearLayout.LayoutParams(0, -2, 1f).also { it.rightMargin = dp(6) })
+        }
     }
 
-    /* ----- Thanh 5 nhãn dán và nhãn dán trên màn hình ----- */
+    /* ----- Thanh 5 nhãn dán: giữ nút ✿, lướt lên chọn, nhãn hiện vài giây như emoji trong game ----- */
     private var stLayer: FrameLayout? = null
     private var stBar: LinearLayout? = null
     private var stFab: TextView? = null
+    private var stHover = -1
+    private var stHolding = false
+    private val stHandler = Handler(Looper.getMainLooper())
+    private var stEmote: View? = null
 
     private fun stSlots(): Array<String> {
         val a = try { JSONArray(Store.p(this).getString("st_slots", "[]")) } catch (e: Exception) { JSONArray() }
@@ -999,6 +1151,8 @@ class MainActivity : Activity() {
         Store.p(this).edit().putString("st_slots", JSONArray(sl.toList()).toString()).apply()
     }
 
+    private fun stSecs(): Int = Store.p(this).getInt("st_secs", 4)
+
     private fun stThumb(f: String, sample: Int): android.graphics.Bitmap? {
         if (f.isEmpty()) return null
         val file = java.io.File(java.io.File(filesDir, "stickers"), f)
@@ -1008,28 +1162,23 @@ class MainActivity : Activity() {
         return android.graphics.BitmapFactory.decodeFile(file.path, o)
     }
 
-    private fun placedArr(): JSONArray = try { JSONArray(Store.p(this).getString("st_placed", "[]")) } catch (e: Exception) { JSONArray() }
-
-    private fun savePlaced(a: JSONArray) {
-        Store.p(this).edit().putString("st_placed", a.toString()).apply()
-    }
-
     private fun initStickerLayer(root: FrameLayout) {
         val layer = FrameLayout(this)
         stLayer = layer
         root.addView(layer, FrameLayout.LayoutParams(-1, -1))
         val bar = LinearLayout(this)
+        bar.orientation = LinearLayout.VERTICAL
         bar.gravity = Gravity.CENTER
-        bar.setPadding(dp(8), dp(8), dp(8), dp(8))
+        bar.setPadding(dp(6), dp(6), dp(6), dp(6))
         val bg = GradientDrawable()
         bg.setColor(Color.parseColor("#F2FFFDF9"))
         bg.setStroke(dp(1), line)
-        bg.cornerRadius = dp(22).toFloat()
+        bg.cornerRadius = dp(26).toFloat()
         bar.background = bg
         bar.elevation = dp(6).toFloat()
         bar.visibility = View.GONE
         stBar = bar
-        layer.addView(bar, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).also { it.bottomMargin = dp(84) })
+        layer.addView(bar, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).also { it.rightMargin = dp(12); it.bottomMargin = dp(138) })
         val fab = TextView(this)
         fab.text = "✿"
         fab.textSize = 22f
@@ -1041,14 +1190,63 @@ class MainActivity : Activity() {
         fab.background = fg
         fab.elevation = dp(6).toFloat()
         fab.contentDescription = "Nhãn dán"
-        fab.setOnClickListener {
-            if (bar.visibility == View.VISIBLE) bar.visibility = View.GONE else {
-                fillStickerBar()
-                bar.visibility = View.VISIBLE
+        val openRun = Runnable {
+            stHolding = true
+            fillStickerBar()
+            bar.visibility = View.VISIBLE
+            stHover = -1
+        }
+        fab.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    stHolding = false
+                    stHandler.postDelayed(openRun, 250)
+                }
+                android.view.MotionEvent.ACTION_MOVE -> if (stHolding) {
+                    val idx = stSlotAt(e.rawY)
+                    if (idx != stHover) {
+                        stHover = idx
+                        paintStickerBar()
+                    }
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    stHandler.removeCallbacks(openRun)
+                    if (stHolding) {
+                        val sl = stSlots()
+                        val pick = stHover
+                        bar.visibility = View.GONE
+                        stHolding = false
+                        stHover = -1
+                        if (pick in 0..4 && sl[pick].isNotEmpty()) showEmote(sl[pick])
+                        else if (pick in 0..4) Toast.makeText(this, "Ô ${pick + 1} đang trống. Vào Cuộc sống, Nhãn dán để gắn nhãn vào ô.", Toast.LENGTH_LONG).show()
+                    } else {
+                        v.performClick()
+                    }
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    stHandler.removeCallbacks(openRun)
+                    bar.visibility = View.GONE
+                    stHolding = false
+                }
             }
+            true
+        }
+        fab.setOnClickListener {
+            Toast.makeText(this, "Giữ nút ✿ rồi lướt lên để chọn nhãn dán, nhả tay để gửi.", Toast.LENGTH_SHORT).show()
         }
         stFab = fab
         layer.addView(fab, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.BOTTOM or Gravity.END).also { it.rightMargin = dp(14); it.bottomMargin = dp(84) })
+    }
+
+    private fun stSlotAt(rawY: Float): Int {
+        val bar = stBar ?: return -1
+        val loc = IntArray(2)
+        for (i in 0 until bar.childCount) {
+            val c = bar.getChildAt(i)
+            c.getLocationOnScreen(loc)
+            if (rawY >= loc[1] - dp(3) && rawY <= loc[1] + c.height + dp(3)) return i
+        }
+        return -1
     }
 
     private fun fillStickerBar() {
@@ -1058,110 +1256,49 @@ class MainActivity : Activity() {
         for (i in 0 until 5) {
             val iv = ImageView(this)
             val bm = stThumb(sl[i], 3)
-            if (bm != null) iv.setImageBitmap(bm) else {
-                iv.setImageDrawable(null)
-            }
+            if (bm != null) iv.setImageBitmap(bm)
             iv.setPadding(dp(3), dp(3), dp(3), dp(3))
+            bar.addView(iv, LinearLayout.LayoutParams(dp(54), dp(54)).also { it.topMargin = dp(2); it.bottomMargin = dp(2) })
+        }
+        paintStickerBar()
+    }
+
+    private fun paintStickerBar() {
+        val bar = stBar ?: return
+        val sl = stSlots()
+        for (i in 0 until bar.childCount) {
+            val iv = bar.getChildAt(i)
             val g = GradientDrawable()
-            g.cornerRadius = dp(14).toFloat()
-            g.setColor(Color.parseColor(if (bm != null) "#FFF6EC" else "#F4EAE2"))
+            g.cornerRadius = dp(16).toFloat()
+            g.setColor(Color.parseColor(if (i == stHover) "#F5DFC9" else if (sl[i].isNotEmpty()) "#FFF6EC" else "#F4EAE2"))
+            if (i == stHover) g.setStroke(dp(2), orange)
             iv.background = g
-            iv.setOnClickListener {
-                if (bm == null) Toast.makeText(this, "Ô ${i + 1} đang trống. Vào Cuộc sống, Nhãn dán để gắn nhãn vào ô.", Toast.LENGTH_LONG).show()
-                else {
-                    placeSticker(sl[i])
-                    stBar?.visibility = View.GONE
-                }
-            }
-            bar.addView(iv, LinearLayout.LayoutParams(dp(54), dp(54)).also { it.leftMargin = dp(3); it.rightMargin = dp(3) })
+            iv.scaleX = if (i == stHover) 1.18f else 1f
+            iv.scaleY = if (i == stHover) 1.18f else 1f
         }
     }
 
-    private fun placeSticker(f: String) {
-        val a = placedArr()
-        val n = a.length()
-        a.put(JSONObject().put("f", f).put("x", 0.30 + 0.05 * (n % 5)).put("y", 0.30 + 0.04 * (n % 5)).put("s", 96))
-        savePlaced(a)
-        showPlaced()
-        Toast.makeText(this, "Đã dán lên màn hình. Kéo để di chuyển, chạm để đổi cỡ, giữ lâu để gỡ.", Toast.LENGTH_LONG).show()
-    }
-
-    private fun showPlaced() {
+    /** Nhãn dán hiện giữa màn hình trong N giây rồi mờ dần, giống gửi emoji trong game. */
+    private fun showEmote(f: String) {
         val layer = stLayer ?: return
-        for (i in layer.childCount - 1 downTo 0) if (layer.getChildAt(i).tag == "pl") layer.removeViewAt(i)
-        val arr = placedArr()
-        val w = if (layer.width > 0) layer.width else resources.displayMetrics.widthPixels
-        val h = if (layer.height > 0) layer.height else resources.displayMetrics.heightPixels
-        val sizes = intArrayOf(72, 96, 128)
-        for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
-            val bm = stThumb(o.optString("f"), 2) ?: continue
-            val iv = ImageView(this)
-            iv.tag = "pl"
-            iv.setImageBitmap(bm)
-            val size = dp(o.optInt("s", 96))
-            val lp = FrameLayout.LayoutParams(size, size)
-            lp.leftMargin = (o.optDouble("x", 0.3) * w).toInt()
-            lp.topMargin = (o.optDouble("y", 0.3) * h).toInt()
-            iv.layoutParams = lp
-            var sx = 0f
-            var sy = 0f
-            var l0 = 0
-            var t0 = 0
-            var moved = false
-            var longDone = false
-            val hh = Handler(Looper.getMainLooper())
-            val lp2 = Runnable {
-                if (!moved) {
-                    longDone = true
-                    val n = JSONArray()
-                    for (k in 0 until arr.length()) if (k != i) n.put(arr.get(k))
-                    savePlaced(n)
-                    showPlaced()
-                }
-            }
-            iv.setOnTouchListener { v, e ->
-                when (e.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN -> {
-                        sx = e.rawX; sy = e.rawY; l0 = lp.leftMargin; t0 = lp.topMargin; moved = false; longDone = false
-                        hh.postDelayed(lp2, 700)
-                        v.bringToFront()
-                    }
-                    android.view.MotionEvent.ACTION_MOVE -> {
-                        val dx = e.rawX - sx
-                        val dy = e.rawY - sy
-                        if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) {
-                            moved = true
-                            hh.removeCallbacks(lp2)
-                        }
-                        if (moved) {
-                            lp.leftMargin = Math.max(0, Math.min(w - lp.width, (l0 + dx).toInt()))
-                            lp.topMargin = Math.max(0, Math.min(h - lp.height, (t0 + dy).toInt()))
-                            v.layoutParams = lp
-                        }
-                    }
-                    android.view.MotionEvent.ACTION_UP -> {
-                        hh.removeCallbacks(lp2)
-                        if (!longDone) {
-                            if (moved) {
-                                o.put("x", lp.leftMargin.toDouble() / w)
-                                o.put("y", lp.topMargin.toDouble() / h)
-                            } else {
-                                val cur = sizes.indexOf(o.optInt("s", 96)).let { if (it < 0) 1 else it }
-                                o.put("s", sizes[(cur + 1) % 3])
-                            }
-                            savePlaced(arr)
-                            if (!moved) showPlaced()
-                        }
-                    }
-                    android.view.MotionEvent.ACTION_CANCEL -> hh.removeCallbacks(lp2)
-                }
-                true
-            }
-            layer.addView(iv)
-        }
+        val bm = stThumb(f, 1) ?: return
+        stEmote?.let { layer.removeView(it) }
+        val iv = ImageView(this)
+        iv.setImageBitmap(bm)
+        iv.scaleX = 0.2f
+        iv.scaleY = 0.2f
+        iv.alpha = 0f
+        layer.addView(iv, FrameLayout.LayoutParams(dp(170), dp(170), Gravity.CENTER))
+        stEmote = iv
+        iv.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()
         stFab?.bringToFront()
         stBar?.bringToFront()
+        stHandler.postDelayed({
+            iv.animate().alpha(0f).scaleX(0.7f).scaleY(0.7f).setDuration(350).withEndAction {
+                layer.removeView(iv)
+                if (stEmote === iv) stEmote = null
+            }.start()
+        }, stSecs() * 1000L)
     }
 
     /* ----- Nhãn dán ----- */
@@ -1246,7 +1383,7 @@ class MainActivity : Activity() {
 
         val hb = card()
         hb.addView(tv("Thanh 5 nhãn dán", 16f, true))
-        hb.addView(tv("Gắn nhãn dán vào 5 ô. Trong app, bấm nút ✿ ở góc phải để mở thanh này, chọn một ô thì nhãn dán hiện lên màn hình. Kéo để di chuyển, chạm để đổi cỡ, giữ lâu để gỡ.", 12f, false, mut))
+        hb.addView(tv("Gắn nhãn dán vào 5 ô. Trong app, GIỮ nút ✿ ở góc phải dưới, lướt ngón tay lên chọn một ô rồi nhả tay: nhãn dán hiện giữa màn hình vài giây như gửi emoji trong game.", 12f, false, mut))
         val hr = LinearLayout(this)
         hr.setPadding(0, dp(10), 0, dp(4))
         val sl = stSlots()
@@ -1269,9 +1406,14 @@ class MainActivity : Activity() {
             hr.addView(iv, LinearLayout.LayoutParams(0, dp(58), 1f).also { it.rightMargin = dp(6) })
         }
         hb.addView(hr)
-        val np = placedArr().length()
-        hb.addView(tv("Đang dán trên màn hình: $np nhãn dán", 12f, false, mut))
-        if (np > 0) hb.addView(btn("Gỡ hết nhãn dán trên màn hình") { savePlaced(JSONArray()); showPlaced(); buildStickers() })
+        val secs = stSecs()
+        hb.addView(btn("Thời gian hiện nhãn dán: $secs giây") {
+            askSec("Nhãn dán hiện bao nhiêu giây", secs, 1, 30) { Store.p(this).edit().putInt("st_secs", it).apply(); buildStickers() }
+        })
+        hb.addView(btn("Thử ngay ô 1") {
+            val f1 = stSlots()[0]
+            if (f1.isEmpty()) Toast.makeText(this, "Ô 1 đang trống.", Toast.LENGTH_SHORT).show() else showEmote(f1)
+        })
         ll.addView(hb)
 
         val c = card()
@@ -1364,13 +1506,11 @@ class MainActivity : Activity() {
                 bg.setColor(Color.parseColor("#F4EAE2"))
                 iv.background = bg
                 iv.setOnClickListener {
-                    AlertDialog.Builder(this).setItems(arrayOf("Gắn vào ô 1", "Gắn vào ô 2", "Gắn vào ô 3", "Gắn vào ô 4", "Gắn vào ô 5", "Dán lên màn hình ngay", "Chia sẻ", "Xoá")) { _, w ->
+                    AlertDialog.Builder(this).setItems(arrayOf("Gắn vào ô 1", "Gắn vào ô 2", "Gắn vào ô 3", "Gắn vào ô 4", "Gắn vào ô 5", "Chia sẻ", "Xoá")) { _, w ->
                         if (w in 0..4) {
                             stSetSlot(w, f.name)
                             buildStickers()
                         } else if (w == 5) {
-                            placeSticker(f.name)
-                        } else if (w == 6) {
                             val uri = Uri.parse("content://" + FileShare.AUTH + "/st/" + Uri.encode(f.name))
                             val it2 = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             startActivity(Intent.createChooser(it2, "Chia sẻ nhãn dán"))
