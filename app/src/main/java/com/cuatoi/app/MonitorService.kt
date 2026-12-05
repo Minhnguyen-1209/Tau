@@ -107,9 +107,14 @@ class MonitorService : Service() {
     // Âm thanh
     private var muted = false
     private var focusReq: AudioFocusRequest? = null
+    private var stickers: StickerOverlay? = null
 
     private val loop = object : Runnable {
         override fun run() {
+            try {
+                if (stickers == null) stickers = StickerOverlay(this@MonitorService)
+                stickers?.sync()
+            } catch (_: Throwable) {}
             try {
                 tick()
             } catch (t: Throwable) {
@@ -197,6 +202,7 @@ class MonitorService : Service() {
 
     override fun onDestroy() {
         running = false
+        try { stickers?.hide() } catch (_: Throwable) {}
         inst = null
         Store.logSvc(this, "bộ theo dõi bị huỷ")
         Store.dbg(this, "DỊCH VỤ BỊ HUỶ")

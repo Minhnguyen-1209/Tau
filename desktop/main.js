@@ -131,6 +131,17 @@ function createWindow() {
   });
   win.webContents.on('render-process-gone', (_e, d) => log('render-process-gone', JSON.stringify(d)));
   win.webContents.on('console-message', (_e, level, m) => { if (level >= 2) log('shell console', m); });
+  win.webContents.on('preload-error', (_e, p, err) => log('preload-error', p, String(err)));
+  win.webContents.on('did-finish-load', () => {
+    setTimeout(async () => {
+      try {
+        const r = await win.webContents.executeJavaScript('JSON.stringify({n:document.body?document.body.children.length:-1,t:typeof window.tauDesk,u:location.href})');
+        log('page check', r);
+        const o = JSON.parse(r);
+        if (o.n < 3 && !/^file:/.test(o.u)) { log('trang trống, thử tải trực tiếp từ tệp'); win.loadFile(path.join(__dirname, 'shell', 'index.html')); }
+      } catch (e) { log('page check lỗi', String(e)); }
+    }, 1500);
+  });
   win.loadURL('tau://app/shell/index.html');
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.on('close', (e) => { if (!quitting && settings().tray && tray) { e.preventDefault(); win.hide(); } });

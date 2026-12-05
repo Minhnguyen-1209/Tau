@@ -1235,6 +1235,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Giữ nút ✿ rồi lướt lên để chọn nhãn dán, nhả tay để gửi.", Toast.LENGTH_SHORT).show()
         }
         stFab = fab
+        fab.visibility = if (Store.p(this).getBoolean("st_global", true) && Settings.canDrawOverlays(this)) View.GONE else View.VISIBLE
         layer.addView(fab, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.BOTTOM or Gravity.END).also { it.rightMargin = dp(14); it.bottomMargin = dp(84) })
     }
 
@@ -1409,6 +1410,25 @@ class MainActivity : Activity() {
         val secs = stSecs()
         hb.addView(btn("Thời gian hiện nhãn dán: $secs giây") {
             askSec("Nhãn dán hiện bao nhiêu giây", secs, 1, 30) { Store.p(this).edit().putInt("st_secs", it).apply(); buildStickers() }
+        })
+        val glob = Store.p(this).getBoolean("st_global", true)
+        hb.addView(btn(if (glob) "Nút nổi ở mọi app: BẬT (chạm để tắt)" else "Nút nổi ở mọi app: TẮT (chạm để bật)") {
+            if (!Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, "Cần cấp quyền hiển thị trên app khác trước.", Toast.LENGTH_LONG).show()
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            } else {
+                Store.p(this).edit().putBoolean("st_global", !glob).apply()
+                MonitorService.start(this)
+                stFab?.visibility = if (!glob) View.GONE else View.VISIBLE
+                buildStickers()
+            }
+        })
+        hb.addView(tv("Nút ✿ nổi trên mọi app. Kéo nhanh để đổi chỗ; giữ yên rồi lướt lên để chọn. Nút nổi cần dịch vụ theo dõi đang chạy.", 12f, false, mut))
+        hb.addView(btn("Cỡ nút ✿: ${Store.p(this).getInt("st_fab", 46)}") {
+            askSec("Cỡ nút nhãn dán (30 đến 90)", Store.p(this).getInt("st_fab", 46), 30, 90) { Store.p(this).edit().putInt("st_fab", it).apply(); buildStickers() }
+        })
+        hb.addView(btn("Cỡ nhãn dán khi hiện: ${Store.p(this).getInt("st_big", 170)}") {
+            askSec("Cỡ nhãn dán khi hiện (80 đến 320)", Store.p(this).getInt("st_big", 170), 80, 320) { Store.p(this).edit().putInt("st_big", it).apply(); buildStickers() }
         })
         hb.addView(btn("Thử ngay ô 1") {
             val f1 = stSlots()[0]
@@ -3191,7 +3211,7 @@ class MainActivity : Activity() {
         box.setPadding(dp(20), dp(8), dp(20), 0)
         val et = EditText(this)
         et.inputType = InputType.TYPE_CLASS_NUMBER
-        et.hint = "Từ $min đến $max giây"
+        et.hint = "Từ $min đến $max"
         et.setText(cur.toString())
         box.addView(et)
         AlertDialog.Builder(this)
