@@ -88,6 +88,48 @@ canvas{border-radius:16px}
 .bd{background:#FFE5D2;color:#A94312}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
+
+/* Tau 2.x · khớp bố cục và bảng màu của app (kem + cam) */
+:root{
+ --tau-bg:#FBF4E8;--tau-surface:#FFFDF9;--tau-surface-soft:#FFF6EC;
+ --tau-ink:#573D2D;--tau-muted:#95745D;--tau-line:#EAD9C7;
+ --tau-orange:#E98242;--tau-orange-dark:#C9682D;--tau-shadow:0 8px 24px rgba(103,67,38,.07);
+ --bg:#FBF4E8;--card:#FFFDF9;--ink:#573D2D;--mut:#95745D;--line:#EAD9C7;--acc:#C9682D;--accbg:#F8E7D7;
+}
+body{padding-top:64px;padding-bottom:70px}
+main{padding:10px 16px 16px}
+h1{font-size:22px;font-weight:800;margin:6px 0 2px;color:var(--tau-ink)}
+h1+*{margin-top:12px}
+h2{font-size:16px;font-weight:750;color:var(--tau-ink);margin:20px 0 10px}
+.card{border-radius:20px;background:var(--tau-surface);border:1px solid rgba(234,217,199,.8);padding:16px}
+.mut{color:var(--tau-muted)}
+.big{font-weight:800;letter-spacing:-.5px}
+button:not(.ghost):not(.g):not(.w):not(.r),.b:not(.g):not(.w):not(.r){background:var(--tau-orange);border-radius:12px}
+button.ghost,.b.g,.b.w{background:#F8E7D7;color:var(--tau-orange-dark);border:0;border-radius:12px}
+input,select,textarea{border-radius:12px;border:1px solid var(--tau-line);background:#FFFDF9}
+input:focus,select:focus,textarea:focus{border-color:var(--tau-orange);box-shadow:0 0 0 3px rgba(233,130,66,.15)}
+/* thanh chuyển trang: chuyển lên đầu, dạng nút gạt như mẫu */
+nav{top:0;bottom:auto;border:0;background:transparent;padding:10px 16px 0;padding-top:calc(10px + env(safe-area-inset-top,0px));gap:3px;display:flex;justify-content:center}
+nav>div,nav{box-shadow:none}
+nav button{flex:1;max-width:200px;background:#F7EADD;color:var(--tau-muted);border-radius:12px;padding:10px 6px;font-weight:700;font-size:14px;box-shadow:none;margin:0 2px}
+nav button[aria-selected="true"]{background:#fff;color:var(--tau-orange-dark);box-shadow:0 2px 8px rgba(103,67,38,.12)}
+body{padding-top:calc(70px + env(safe-area-inset-top,0px))}
+#motto{bottom:0;background:transparent;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+/* ba mục Chi tiêu / Ngân sách & quỹ / Sổ nợ: nút gạt */
+#x-chips{display:flex;gap:3px;background:#F7EADD;padding:4px;border-radius:14px;justify-content:stretch;margin:6px 0 14px}
+#x-chips button{flex:1;background:transparent!important;color:var(--tau-muted)!important;border:0!important;border-radius:10px;padding:9px 4px;font-weight:700;font-size:13px;box-shadow:none}
+#x-chips button[aria-pressed="true"]{background:#fff!important;color:var(--tau-orange-dark)!important;box-shadow:0 2px 8px rgba(103,67,38,.12)}
+/* thẻ tổng quan màu cam như phần "Quỹ tiền" của mẫu */
+.card:has(#e-today){background:linear-gradient(125deg,#E98242,#D96D30);border:0;color:#fff;box-shadow:0 8px 20px rgba(217,109,48,.25)}
+.card:has(#e-today) .mut{color:#FFF0E3}
+.card:has(#e-today) .big{font-size:32px;color:#fff}
+.bar{background:#F3E4D3;height:10px;border-radius:8px}
+.bar>i{background:var(--tau-orange)}
+.item{border-bottom-color:var(--tau-line)}
+nav button[role=tab]{background:#F7EADD!important;color:var(--tau-muted)!important;box-shadow:none}
+nav button[role=tab][aria-selected="true"]{background:#fff!important;color:var(--tau-orange-dark)!important;box-shadow:0 2px 8px rgba(103,67,38,.12)}
+#motto{position:static;margin:18px 0 0;padding:6px 20px}
+body{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 </style>
 </head>
 <body>
