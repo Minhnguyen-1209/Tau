@@ -708,8 +708,10 @@ class MainActivity : Activity() {
         navWrap.addView(nav)
         col.addView(navWrap, LinearLayout.LayoutParams(-1, -2))
         chrome.add(navWrap)
+        initStickerLayer(rootF)
         setContentView(rootF)
         rootView = rootF
+        rootF.post { showPlaced() }
         showTab(10)
         checkLicense()
     }
@@ -981,6 +983,187 @@ class MainActivity : Activity() {
         profCard(ll)
     }
 
+    /* ----- Thanh 5 nhãn dán và nhãn dán trên màn hình ----- */
+    private var stLayer: FrameLayout? = null
+    private var stBar: LinearLayout? = null
+    private var stFab: TextView? = null
+
+    private fun stSlots(): Array<String> {
+        val a = try { JSONArray(Store.p(this).getString("st_slots", "[]")) } catch (e: Exception) { JSONArray() }
+        return Array(5) { a.optString(it, "") }
+    }
+
+    private fun stSetSlot(i: Int, f: String) {
+        val sl = stSlots()
+        sl[i] = f
+        Store.p(this).edit().putString("st_slots", JSONArray(sl.toList()).toString()).apply()
+    }
+
+    private fun stThumb(f: String, sample: Int): android.graphics.Bitmap? {
+        if (f.isEmpty()) return null
+        val file = java.io.File(java.io.File(filesDir, "stickers"), f)
+        if (!file.isFile) return null
+        val o = android.graphics.BitmapFactory.Options()
+        o.inSampleSize = sample
+        return android.graphics.BitmapFactory.decodeFile(file.path, o)
+    }
+
+    private fun placedArr(): JSONArray = try { JSONArray(Store.p(this).getString("st_placed", "[]")) } catch (e: Exception) { JSONArray() }
+
+    private fun savePlaced(a: JSONArray) {
+        Store.p(this).edit().putString("st_placed", a.toString()).apply()
+    }
+
+    private fun initStickerLayer(root: FrameLayout) {
+        val layer = FrameLayout(this)
+        stLayer = layer
+        root.addView(layer, FrameLayout.LayoutParams(-1, -1))
+        val bar = LinearLayout(this)
+        bar.gravity = Gravity.CENTER
+        bar.setPadding(dp(8), dp(8), dp(8), dp(8))
+        val bg = GradientDrawable()
+        bg.setColor(Color.parseColor("#F2FFFDF9"))
+        bg.setStroke(dp(1), line)
+        bg.cornerRadius = dp(22).toFloat()
+        bar.background = bg
+        bar.elevation = dp(6).toFloat()
+        bar.visibility = View.GONE
+        stBar = bar
+        layer.addView(bar, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).also { it.bottomMargin = dp(84) })
+        val fab = TextView(this)
+        fab.text = "✿"
+        fab.textSize = 22f
+        fab.setTextColor(Color.WHITE)
+        fab.gravity = Gravity.CENTER
+        val fg = GradientDrawable()
+        fg.shape = GradientDrawable.OVAL
+        fg.setColor(orange)
+        fab.background = fg
+        fab.elevation = dp(6).toFloat()
+        fab.contentDescription = "Nhãn dán"
+        fab.setOnClickListener {
+            if (bar.visibility == View.VISIBLE) bar.visibility = View.GONE else {
+                fillStickerBar()
+                bar.visibility = View.VISIBLE
+            }
+        }
+        stFab = fab
+        layer.addView(fab, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.BOTTOM or Gravity.END).also { it.rightMargin = dp(14); it.bottomMargin = dp(84) })
+    }
+
+    private fun fillStickerBar() {
+        val bar = stBar ?: return
+        bar.removeAllViews()
+        val sl = stSlots()
+        for (i in 0 until 5) {
+            val iv = ImageView(this)
+            val bm = stThumb(sl[i], 3)
+            if (bm != null) iv.setImageBitmap(bm) else {
+                iv.setImageDrawable(null)
+            }
+            iv.setPadding(dp(3), dp(3), dp(3), dp(3))
+            val g = GradientDrawable()
+            g.cornerRadius = dp(14).toFloat()
+            g.setColor(Color.parseColor(if (bm != null) "#FFF6EC" else "#F4EAE2"))
+            iv.background = g
+            iv.setOnClickListener {
+                if (bm == null) Toast.makeText(this, "Ô ${i + 1} đang trống. Vào Cuộc sống, Nhãn dán để gắn nhãn vào ô.", Toast.LENGTH_LONG).show()
+                else {
+                    placeSticker(sl[i])
+                    stBar?.visibility = View.GONE
+                }
+            }
+            bar.addView(iv, LinearLayout.LayoutParams(dp(54), dp(54)).also { it.leftMargin = dp(3); it.rightMargin = dp(3) })
+        }
+    }
+
+    private fun placeSticker(f: String) {
+        val a = placedArr()
+        val n = a.length()
+        a.put(JSONObject().put("f", f).put("x", 0.30 + 0.05 * (n % 5)).put("y", 0.30 + 0.04 * (n % 5)).put("s", 96))
+        savePlaced(a)
+        showPlaced()
+        Toast.makeText(this, "Đã dán lên màn hình. Kéo để di chuyển, chạm để đổi cỡ, giữ lâu để gỡ.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun showPlaced() {
+        val layer = stLayer ?: return
+        for (i in layer.childCount - 1 downTo 0) if (layer.getChildAt(i).tag == "pl") layer.removeViewAt(i)
+        val arr = placedArr()
+        val w = if (layer.width > 0) layer.width else resources.displayMetrics.widthPixels
+        val h = if (layer.height > 0) layer.height else resources.displayMetrics.heightPixels
+        val sizes = intArrayOf(72, 96, 128)
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val bm = stThumb(o.optString("f"), 2) ?: continue
+            val iv = ImageView(this)
+            iv.tag = "pl"
+            iv.setImageBitmap(bm)
+            val size = dp(o.optInt("s", 96))
+            val lp = FrameLayout.LayoutParams(size, size)
+            lp.leftMargin = (o.optDouble("x", 0.3) * w).toInt()
+            lp.topMargin = (o.optDouble("y", 0.3) * h).toInt()
+            iv.layoutParams = lp
+            var sx = 0f
+            var sy = 0f
+            var l0 = 0
+            var t0 = 0
+            var moved = false
+            var longDone = false
+            val hh = Handler(Looper.getMainLooper())
+            val lp2 = Runnable {
+                if (!moved) {
+                    longDone = true
+                    val n = JSONArray()
+                    for (k in 0 until arr.length()) if (k != i) n.put(arr.get(k))
+                    savePlaced(n)
+                    showPlaced()
+                }
+            }
+            iv.setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        sx = e.rawX; sy = e.rawY; l0 = lp.leftMargin; t0 = lp.topMargin; moved = false; longDone = false
+                        hh.postDelayed(lp2, 700)
+                        v.bringToFront()
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        val dx = e.rawX - sx
+                        val dy = e.rawY - sy
+                        if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) {
+                            moved = true
+                            hh.removeCallbacks(lp2)
+                        }
+                        if (moved) {
+                            lp.leftMargin = Math.max(0, Math.min(w - lp.width, (l0 + dx).toInt()))
+                            lp.topMargin = Math.max(0, Math.min(h - lp.height, (t0 + dy).toInt()))
+                            v.layoutParams = lp
+                        }
+                    }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        hh.removeCallbacks(lp2)
+                        if (!longDone) {
+                            if (moved) {
+                                o.put("x", lp.leftMargin.toDouble() / w)
+                                o.put("y", lp.topMargin.toDouble() / h)
+                            } else {
+                                val cur = sizes.indexOf(o.optInt("s", 96)).let { if (it < 0) 1 else it }
+                                o.put("s", sizes[(cur + 1) % 3])
+                            }
+                            savePlaced(arr)
+                            if (!moved) showPlaced()
+                        }
+                    }
+                    android.view.MotionEvent.ACTION_CANCEL -> hh.removeCallbacks(lp2)
+                }
+                true
+            }
+            layer.addView(iv)
+        }
+        stFab?.bringToFront()
+        stBar?.bringToFront()
+    }
+
     /* ----- Nhãn dán ----- */
     private fun renderSticker(): android.graphics.Bitmap {
         val sz = 512
@@ -1060,6 +1243,36 @@ class MainActivity : Activity() {
         val sub = tv("Tạo nhãn dán từ chữ, emoji hoặc ảnh của bạn", 13f, false, mut)
         sub.setPadding(0, 0, 0, dp(10))
         ll.addView(sub)
+
+        val hb = card()
+        hb.addView(tv("Thanh 5 nhãn dán", 16f, true))
+        hb.addView(tv("Gắn nhãn dán vào 5 ô. Trong app, bấm nút ✿ ở góc phải để mở thanh này, chọn một ô thì nhãn dán hiện lên màn hình. Kéo để di chuyển, chạm để đổi cỡ, giữ lâu để gỡ.", 12f, false, mut))
+        val hr = LinearLayout(this)
+        hr.setPadding(0, dp(10), 0, dp(4))
+        val sl = stSlots()
+        for (i in 0 until 5) {
+            val iv = ImageView(this)
+            val bm = stThumb(sl[i], 3)
+            if (bm != null) iv.setImageBitmap(bm)
+            iv.setPadding(dp(3), dp(3), dp(3), dp(3))
+            val g = GradientDrawable()
+            g.cornerRadius = dp(14).toFloat()
+            g.setColor(Color.parseColor(if (bm != null) "#FFF6EC" else "#F4EAE2"))
+            g.setStroke(dp(1), line)
+            iv.background = g
+            iv.setOnClickListener {
+                if (bm != null) AlertDialog.Builder(this).setMessage("Bỏ nhãn dán khỏi ô ${i + 1}?")
+                    .setPositiveButton("Bỏ") { _, _ -> stSetSlot(i, ""); buildStickers() }
+                    .setNegativeButton("Giữ", null).show()
+                else Toast.makeText(this, "Chạm một nhãn dán ở bộ sưu tập bên dưới rồi chọn Gắn vào ô ${i + 1}.", Toast.LENGTH_LONG).show()
+            }
+            hr.addView(iv, LinearLayout.LayoutParams(0, dp(58), 1f).also { it.rightMargin = dp(6) })
+        }
+        hb.addView(hr)
+        val np = placedArr().length()
+        hb.addView(tv("Đang dán trên màn hình: $np nhãn dán", 12f, false, mut))
+        if (np > 0) hb.addView(btn("Gỡ hết nhãn dán trên màn hình") { savePlaced(JSONArray()); showPlaced(); buildStickers() })
+        ll.addView(hb)
 
         val c = card()
         c.addView(tv("Tạo nhãn dán", 16f, true))
@@ -1151,8 +1364,13 @@ class MainActivity : Activity() {
                 bg.setColor(Color.parseColor("#F4EAE2"))
                 iv.background = bg
                 iv.setOnClickListener {
-                    AlertDialog.Builder(this).setItems(arrayOf("Chia sẻ", "Xoá")) { _, w ->
-                        if (w == 0) {
+                    AlertDialog.Builder(this).setItems(arrayOf("Gắn vào ô 1", "Gắn vào ô 2", "Gắn vào ô 3", "Gắn vào ô 4", "Gắn vào ô 5", "Dán lên màn hình ngay", "Chia sẻ", "Xoá")) { _, w ->
+                        if (w in 0..4) {
+                            stSetSlot(w, f.name)
+                            buildStickers()
+                        } else if (w == 5) {
+                            placeSticker(f.name)
+                        } else if (w == 6) {
                             val uri = Uri.parse("content://" + FileShare.AUTH + "/st/" + Uri.encode(f.name))
                             val it2 = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             startActivity(Intent.createChooser(it2, "Chia sẻ nhãn dán"))
@@ -1355,6 +1573,8 @@ class MainActivity : Activity() {
                 setColor(if (on) Color.parseColor("#F5DFC9") else Color.TRANSPARENT)
             }
         }
+        stFab?.visibility = if (i == 4 || i == 14 || i == 9 || i == 15) View.GONE else View.VISIBLE
+        if (i == 4 || i == 14 || i == 9 || i == 15) stBar?.visibility = View.GONE
         refresh()
     }
 
