@@ -150,7 +150,7 @@ var P={};
 function clear(z,l,self){if(Math.abs(pz-z)<30&&Math.abs(px-l)<1.2)return false;
 for(var i=0;i<cars.length;i++){var o=cars[i];if(o===self)continue;if(Math.abs(o.z-z)<30&&(Math.abs(o.x-l)<1.2||Math.abs(o.tgt-l)<.5))return false}return true}
 function step(dt){
-var tgtS=ps;if(gas)tgtS=ps+22*dt;else if(brk)tgtS=ps-34*dt;else tgtS=ps+(30-ps)*Math.min(1,dt*.35);
+var tgtS=ps;if(gas)tgtS=ps+22*dt;else if(brk)tgtS=ps-34*dt;else tgtS=ps-10*dt;
 ps=Math.max(8,Math.min(60,tgtS));pz+=ps*dt;sc+=ps*dt/10;
 var d=pl-px;px+=Math.sign(d)*Math.min(Math.abs(d),2.6*dt);
 spawnT-=dt;if(spawnT<=0){spawnT=.7+Math.random()*1.1;var l=Math.floor(Math.random()*3),z=pz+(H-0)/K+30;
