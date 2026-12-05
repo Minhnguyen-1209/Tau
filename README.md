@@ -1,17 +1,18 @@
 # Tau
 
-Ứng dụng Android cá nhân: quản lý thời gian dùng điện thoại, tập trung, sức khoẻ, học tập và tiện ích.
+Tau là ứng dụng cá nhân do Nguyễn Tuấn Minh phát triển, với mục tiêu gom những công cụ học tập và quản lý thói quen vào một nơi.
 
-Dữ liệu chỉ lưu trên máy người dùng.
+Ứng dụng có các tính năng như ghi chú, nhắc nhở, hỗ trợ tập trung, học từ vựng tiếng Anh, theo dõi thời gian sử dụng điện thoại và một số tiện ích khác. Tau hiện có phiên bản Android và phiên bản dành cho Windows.
 
-© 2026 Nguyễn Tuấn Minh. Bảo lưu mọi quyền. Xem file [LICENSE](LICENSE).
+Dữ liệu ứng dụng được lưu trên thiết bị người dùng.
 
-## Key vào app và cấu hình của chủ sở hữu
-- App cần key do chủ sở hữu cấp, số tháng tuỳ chọn. Tạo key bằng trang `tools/key-maker.html` (mở bằng trình duyệt, chạy offline) hoặc `python3 tools/make-key.py <private key> [số tháng]`. File private key giữ bí mật, không đưa lên GitHub. Thu hồi key: thêm mã key vào `"revoked"` trong `tau-config.json`.
-- `tau-config.json`: thông báo, nhắc cập nhật và tạm tắt từng tính năng (`notes`, `games`, `health`, `science`, `english`, `files`). Công khai và minh bạch.
+## Tải ứng dụng
 
-Liên hệ chủ sở hữu: ripminh1209@gmail.com
+Các bản phát hành được đăng tại [Releases](https://github.com/Minhnguyen-1209/Tau/releases). Hãy chọn đúng bản dành cho thiết bị của bạn.
 
-## Hai sản phẩm tách riêng
-- **Điện thoại (Android):** thư mục `app/`, Releases tiêu đề `[ĐIỆN THOẠI]`.
-- **Windows:** thư mục `desktop/`, Releases tiêu đề `[WINDOWS]`, xem `desktop/README.md`.
+## Liên hệ
+
+Nguyễn Tuấn Minh  
+Email: ripminh1209@gmail.com
+
+© 2026 Nguyễn Tuấn Minh. Xem [LICENSE](LICENSE) để biết điều kiện sử dụng.
