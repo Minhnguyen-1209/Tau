@@ -3,6 +3,19 @@ const { execFile } = require('child_process');
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url');
 const updater = require('./lib/updater'), license = require('./lib/license'), { Usage } = require('./lib/usage'), { fetchCfg } = require('./lib/remote');
 
+const { dialog } = require('electron');
+let logFile = '';
+function log(...a) {
+  try {
+    const line = new Date().toISOString() + ' ' + a.map((x) => (x && x.stack) || String(x)).join(' ') + '\n';
+    if (!logFile) logFile = path.join(app.getPath('userData'), 'tau-log.txt');
+    fs.mkdirSync(path.dirname(logFile), { recursive: true });
+    fs.appendFileSync(logFile, line);
+    try { const st = fs.statSync(logFile); if (st.size > 200000) fs.writeFileSync(logFile, fs.readFileSync(logFile, 'utf8').slice(-80000)); } catch (e) {}
+  } catch (e) {}
+}
+process.on('uncaughtException', (e) => { log('uncaughtException', e); });
+process.on('unhandledRejection', (e) => { log('unhandledRejection', e); });
 const OWNER = 'Nguyễn Tuấn Minh', EMAIL = 'ripminh1209@gmail.com', YEAR = '2026';
 protocol.registerSchemesAsPrivileged([{ scheme: 'tau', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
@@ -85,14 +98,22 @@ function openBlock(name, why, min, used) {
   blockWin.on('closed', () => { blockWin = null; lastTickAt = 0; });
 }
 
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
 function serve() {
   const root = __dirname;
-  protocol.handle('tau', (req) => {
-    let p = decodeURIComponent(new URL(req.url).pathname);
-    if (p === '/' || p === '') p = '/shell/index.html';
-    const f = path.resolve(root, '.' + p);
-    if (!(f.startsWith(path.join(root, 'shell') + path.sep) || f.startsWith(path.join(root, 'pages') + path.sep))) return new Response('no', { status: 403 });
-    return net.fetch(pathToFileURL(f).toString());
+  protocol.handle('tau', async (req) => {
+    try {
+      let p = decodeURIComponent(new URL(req.url).pathname);
+      if (p === '/' || p === '') p = '/shell/index.html';
+      const f = path.resolve(root, '.' + p);
+      const ok = f.startsWith(path.join(root, 'shell') + path.sep) || f.startsWith(path.join(root, 'pages') + path.sep);
+      if (!ok) return new Response('forbidden', { status: 403 });
+      const buf = await fs.promises.readFile(f);
+      return new Response(buf, { headers: { 'content-type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream' } });
+    } catch (e) {
+      log('serve error', req.url, e);
+      return new Response('not found', { status: 404 });
+    }
   });
 }
 
@@ -103,6 +124,13 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   win.setMenuBarVisibility(false);
+  win.webContents.on('did-fail-load', (_e, code, desc, url) => {
+    log('did-fail-load', code, desc, url);
+    const msg = encodeURIComponent('<meta charset="utf-8"><body style="font:15px Segoe UI;padding:30px;background:#FBF4E8;color:#573D2D"><h2>Tau không tải được giao diện</h2><p>Lỗi: ' + desc + ' (' + code + ')<br>' + url + '</p><p>Nhật ký lỗi: ' + (logFile || '') + '</p><p>Hãy gửi nội dung tệp nhật ký cho chủ sở hữu: ' + EMAIL + '</p>');
+    win.loadURL('data:text/html;charset=utf-8,' + msg);
+  });
+  win.webContents.on('render-process-gone', (_e, d) => log('render-process-gone', JSON.stringify(d)));
+  win.webContents.on('console-message', (_e, level, m) => { if (level >= 2) log('shell console', m); });
   win.loadURL('tau://app/shell/index.html');
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.on('close', (e) => { if (!quitting && settings().tray && tray) { e.preventDefault(); win.hide(); } });
@@ -124,7 +152,9 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
   app.whenReady().then(async () => {
+   try {
     storeFile = path.join(app.getPath('userData'), 'tau.json'); load();
+    log('khởi động', app.getVersion(), 'build', updater.buildNumber(), process.platform, process.versions.electron, 'portable=' + (process.env.PORTABLE_EXECUTABLE_FILE || 'không'));
     serve();
     usage = new Usage(path.join(app.getPath('userData'), 'usage.json'), () => { try { return powerMonitor.getSystemIdleTime(); } catch (e) { return 0; } });
     if (process.env.TAU_FAKE) {
@@ -167,6 +197,8 @@ else {
       } catch (e) { return { ok: false, msg: String(e.message || e) }; }
     });
     setTimeout(doCheck, 4000); setInterval(doCheck, 3 * 3600000);
+    ipcMain.handle('log:get', () => { try { return fs.readFileSync(logFile || path.join(app.getPath('userData'), 'tau-log.txt'), 'utf8').slice(-6000); } catch (e) { return ''; } });
+    ipcMain.handle('log:open', () => { try { shell.showItemInFolder(logFile || path.join(app.getPath('userData'), 'tau-log.txt')); } catch (e) {} return true; });
     ipcMain.handle('lic:status', () => licStatus());
     ipcMain.handle('lic:activate', async (_e, t) => {
       await refreshCfg(true);
@@ -187,11 +219,13 @@ else {
     ipcMain.handle('mail', () => shell.openExternal('mailto:' + EMAIL));
     ipcMain.handle('fs', (_e, on) => { if (win) win.setFullScreen(on); return true; });
     createWindow(); makeTray();
+    usage.onErr = (e) => log('usage', e);
     usage.onFg = enforce;
     if (process.env.TAU_FAKE_FG) setInterval(() => usage.tick(process.env.TAU_FAKE_FG), 1000);
     usage.start();
     refreshCfg(false).then(() => win && win.webContents.send('cfg'));
     setInterval(() => refreshCfg(true), 3600000);
+   } catch (e) { log('lỗi khởi động', e); try { dialog.showErrorBox('Tau không khởi động được', String((e && e.stack) || e) + '\n\nNhật ký: ' + logFile); } catch (e2) {} }
   });
   app.on('before-quit', () => { quitting = true; if (usage) usage.stop(); });
   app.on('window-all-closed', () => { if (!settings().tray || !tray) app.quit(); });

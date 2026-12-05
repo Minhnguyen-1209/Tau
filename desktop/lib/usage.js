@@ -57,8 +57,13 @@ class Usage {
     if (process.platform !== 'win32') return false;
     this.running = true;
     const enc = Buffer.from(PS, 'utf16le').toString('base64');
-    this.proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc], { windowsHide: true });
+    try {
+      this.proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc], { windowsHide: true });
+    } catch (e) { this.running = false; if (this.onErr) this.onErr(e); return false; }
+    this.proc.on('error', (e) => { this.running = false; if (this.onErr) this.onErr(e); });
+    if (this.proc.stderr) this.proc.stderr.on('data', (c) => { if (this.onErr) this.onErr(new Error('powershell: ' + String(c).slice(0, 300))); });
     let buf = '';
+    if (!this.proc.stdout) return false;
     this.proc.stdout.on('data', (c) => { buf += c.toString('utf8'); let i; while ((i = buf.indexOf('\n')) >= 0) { this.tick(buf.slice(0, i).trim()); buf = buf.slice(i + 1); } });
     this.proc.on('exit', () => { this.running = false; });
     this.timer = setInterval(() => this.save(), 30000);

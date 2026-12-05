@@ -19,5 +19,7 @@ contextBridge.exposeInMainWorld('tauDesk', {
   updCheck: () => call('upd:check'),
   updInstall: () => call('upd:install'),
   onUpd: (f) => ipcRenderer.on('upd', (_e, o) => f(o)),
+  logGet: () => call('log:get'),
+  logOpen: () => call('log:open'),
   platform: process.platform,
 });
