@@ -26,6 +26,9 @@ jobs:
         with:
           gradle-version: 8.9
 
+      - name: Số phiên bản
+        run: echo "VER=$(grep '^major=' version.properties | cut -d= -f2).$(( ${{ github.run_number }} - $(grep '^base=' version.properties | cut -d= -f2) ))" >> $GITHUB_ENV
+
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
 
@@ -34,5 +37,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
-          name: "[ĐIỆN THOẠI] Tau cho Android v${{ github.run_number }}"
+          name: "[ĐIỆN THOẠI] Tau ${{ env.VER }} (v${{ github.run_number }})"
           files: app/build/outputs/apk/debug/app-debug.apk

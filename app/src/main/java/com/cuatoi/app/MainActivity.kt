@@ -119,6 +119,7 @@ class MainActivity : Activity() {
     private val groupPages = arrayOf(intArrayOf(0, 1, 2), intArrayOf(5, 3, 4, 8), intArrayOf(7, 6))
     private val groupNames = arrayOf(arrayOf("Màn hình", "Tập trung", "Nhắc việc"), arrayOf("Sức khỏe", "Ghi chú", "Giải trí", "Thiết bị"), arrayOf("Tiếng Anh", "Toán & Lý"))
     private val lastPage = intArrayOf(0, 5, 7)
+    private val navRoot = intArrayOf(10, 1, 11)
     private lateinit var subRow: LinearLayout
     private lateinit var hdrStatus: TextView
 
@@ -610,14 +611,22 @@ class MainActivity : Activity() {
         hdrStatus = tv("", 12f, true, mut)
         hdrStatus.setOnClickListener { showTab(1) }
         top.addView(hdrStatus)
+        val prof = TextView(this)
+        prof.text = "♙"
+        prof.textSize = 24f
+        prof.setTextColor(deep)
+        prof.gravity = Gravity.CENTER
+        prof.contentDescription = "Hồ sơ"
+        prof.setOnClickListener { if (tab == 15) showTab(prevTab) else showTab(15) }
+        top.addView(prof, LinearLayout.LayoutParams(dp(44), dp(44)).also { it.leftMargin = dp(2) })
         val gear = TextView(this)
-        gear.text = "☷"
-        gear.textSize = 24f
+        gear.text = "⚙"
+        gear.textSize = 22f
         gear.setTextColor(deep)
         gear.gravity = Gravity.CENTER
         gear.contentDescription = "Cài đặt"
         gear.setOnClickListener { if (tab == 9) showTab(prevTab) else showTab(9) }
-        top.addView(gear, LinearLayout.LayoutParams(dp(44), dp(44)).also { it.leftMargin = dp(4) })
+        top.addView(gear, LinearLayout.LayoutParams(dp(44), dp(44)).also { it.leftMargin = dp(2) })
         col.addView(top, LinearLayout.LayoutParams(-1, -2))
         chrome.add(top)
 
@@ -646,7 +655,23 @@ class MainActivity : Activity() {
         val p5 = scrollPage()
         sSet = p5.first
         lSet = p5.second
+        val p6 = scrollPage()
+        sHome = p6.first
+        lHome = p6.second
+        val p7 = scrollPage()
+        sMenu = p7.first
+        lMenu = p7.second
+        val p8 = scrollPage()
+        sStick = p8.first
+        lStick = p8.second
+        val p9 = scrollPage()
+        sProf = p9.first
+        lProf = p9.second
         web = makeWeb()
+        content.addView(sHome, FrameLayout.LayoutParams(-1, -1))
+        content.addView(sMenu, FrameLayout.LayoutParams(-1, -1))
+        content.addView(sStick, FrameLayout.LayoutParams(-1, -1))
+        content.addView(sProf, FrameLayout.LayoutParams(-1, -1))
         content.addView(sTime, FrameLayout.LayoutParams(-1, -1))
         content.addView(sFocus, FrameLayout.LayoutParams(-1, -1))
         content.addView(sHealth, FrameLayout.LayoutParams(-1, -1))
@@ -663,7 +688,7 @@ class MainActivity : Activity() {
         val nav = LinearLayout(this)
         nav.setBackgroundColor(Color.WHITE)
         nav.setPadding(dp(8), dp(6), dp(8), dp(6))
-        val names = arrayOf("◷\nThời gian", "♡\nCá nhân", "⌘\nHọc tập")
+        val names = arrayOf("⌂\nTrang chủ", "◷\nTập trung", "♧\nCuộc sống")
         navItems = Array(3) { g ->
             val t = TextView(this)
             t.text = names[g]
@@ -673,7 +698,7 @@ class MainActivity : Activity() {
             t.setPadding(0, dp(8), 0, dp(8))
             t.minHeight = dp(48)
             t.background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.TRANSPARENT) }
-            t.setOnClickListener { showTab(lastPage[g]) }
+            t.setOnClickListener { showTab(navRoot[g]) }
             nav.addView(t, LinearLayout.LayoutParams(0, -2, 1f).also { it.leftMargin = dp(3); it.rightMargin = dp(3) })
             t
         }
@@ -687,8 +712,442 @@ class MainActivity : Activity() {
         chrome.add(navWrap)
         setContentView(rootF)
         rootView = rootF
-        showTab(0)
+        showTab(10)
         checkLicense()
+    }
+
+    /* ---------- Tau 2.0: Trang chủ, Cuộc sống, Nhãn dán, Hồ sơ ---------- */
+    private lateinit var sHome: ScrollView
+    private lateinit var lHome: LinearLayout
+    private lateinit var sMenu: ScrollView
+    private lateinit var lMenu: LinearLayout
+    private lateinit var sStick: ScrollView
+    private lateinit var lStick: LinearLayout
+    private lateinit var sProf: ScrollView
+    private lateinit var lProf: LinearLayout
+    private var life3Parent = 11
+    private var stText = "😀"
+    private var stBg = Color.parseColor("#F26B1D")
+    private var stShape = 0
+    private var stPhoto: android.graphics.Bitmap? = null
+
+    private fun loadTasks(): JSONArray {
+        val today = T.key(T.dayStart(System.currentTimeMillis()))
+        val all = try { JSONArray(Store.p(this).getString("tasks", "[]")) } catch (e: Exception) { JSONArray() }
+        val out = JSONArray()
+        for (i in 0 until all.length()) {
+            val o = all.optJSONObject(i) ?: continue
+            if (o.optString("day") == today) out.put(o)
+        }
+        return out
+    }
+
+    private fun saveTasks(a: JSONArray) {
+        Store.p(this).edit().putString("tasks", a.toString()).apply()
+    }
+
+    private fun buildHome() {
+        val ll = lHome
+        ll.removeAllViews()
+        val ttl = tv("Trang chủ", 22f, true)
+        ttl.setPadding(0, dp(8), 0, 0)
+        ll.addView(ttl)
+        val dt = tv(java.text.SimpleDateFormat("EEEE, d 'tháng' M", java.util.Locale("vi")).format(java.util.Date()), 13f, false, mut)
+        dt.setPadding(0, 0, 0, dp(10))
+        ll.addView(dt)
+
+        val u = card()
+        val ug = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#E98242"), Color.parseColor("#D96D30")))
+        ug.cornerRadius = dp(22).toFloat()
+        u.background = ug
+        u.addView(tv("THỜI GIAN SỬ DỤNG HÔM NAY", 11f, true, Color.parseColor("#FFE9D8")))
+        val big = tv("…", 30f, true, Color.WHITE)
+        big.setPadding(0, dp(6), 0, dp(2))
+        u.addView(big)
+        u.addView(tv("Tổng thời gian sử dụng thiết bị · chạm để xem chi tiết", 12f, false, Color.parseColor("#FFF0E3")))
+        u.setOnClickListener { showTab(0) }
+        ll.addView(u)
+        if (!Usage.hasAccess(this)) {
+            big.text = "Chưa cấp quyền"
+        } else {
+            val ok = appMap.keys.toSet()
+            Thread {
+                val now = System.currentTimeMillis()
+                val t0 = T.dayStart(now)
+                val sum = try { Usage.totals(Usage.sessions(this, t0, now), t0, now, ok).values.sum() } catch (e: Exception) { -1L }
+                runOnUiThread { if (tab == 10) big.text = if (sum < 0) "—" else T.fmt(sum) }
+            }.start()
+        }
+
+        val sc = card()
+        val sg = GradientDrawable()
+        sg.setColor(Color.WHITE)
+        sg.setStroke(dp(2), orange)
+        sg.cornerRadius = dp(22).toFloat()
+        sc.background = sg
+        sc.addView(tv("📣 Lịch học & thông báo", 16f, true))
+        sc.addView(tv("Việc cần làm hôm nay. Giữ lâu một việc để xoá.", 12f, false, mut))
+        val note = RemoteConfig.notice(this)
+        if (note.isNotEmpty()) {
+            val n = tv("📢 $note", 13f)
+            n.setPadding(0, dp(8), 0, 0)
+            sc.addView(n)
+        }
+        val tasks = loadTasks()
+        var done = 0
+        for (i in 0 until tasks.length()) {
+            val o = tasks.getJSONObject(i)
+            val isDone = o.optBoolean("done")
+            if (isDone) done++
+            val row = LinearLayout(this)
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.setPadding(dp(10), dp(10), dp(10), dp(10))
+            val rg = GradientDrawable()
+            rg.cornerRadius = dp(14).toFloat()
+            rg.setColor(Color.parseColor(if (isDone) "#EAF2E3" else "#FFF6EC"))
+            row.background = rg
+            val cb = CheckBox(this)
+            cb.isChecked = isDone
+            val col = LinearLayout(this)
+            col.orientation = LinearLayout.VERTICAL
+            col.addView(tv(o.optString("subject").uppercase(), 11f, true, Color.parseColor("#B56B34")))
+            col.addView(tv(o.optString("title"), 15f, true))
+            val d = o.optInt("dur", 0)
+            if (d > 0) col.addView(tv("Thời lượng: " + (if (d % 60 == 0) "${d / 60} tiếng" else "$d phút"), 12f, false, mut))
+            row.addView(cb)
+            row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+            cb.setOnCheckedChangeListener { _, c ->
+                o.put("done", c)
+                saveTasks(tasks)
+                buildHome()
+            }
+            row.setOnLongClickListener {
+                AlertDialog.Builder(this).setMessage("Xoá việc này?")
+                    .setPositiveButton("Xoá") { _, _ ->
+                        val n = JSONArray()
+                        for (k in 0 until tasks.length()) if (k != i) n.put(tasks.get(k))
+                        saveTasks(n)
+                        buildHome()
+                    }
+                    .setNegativeButton("Huỷ", null).show()
+                true
+            }
+            val lp = LinearLayout.LayoutParams(-1, -2)
+            lp.topMargin = dp(8)
+            sc.addView(row, lp)
+        }
+        val prog = tv("Đã hoàn thành $done/${tasks.length()} công việc", 12f, false, mut)
+        prog.setPadding(0, dp(10), 0, dp(4))
+        sc.addView(prog)
+
+        val subs = arrayOf("Toán", "Vật lý", "Tiếng Anh", "Khác")
+        var si = 0
+        val sb = seg("Môn: ${subs[0]}", false) { }
+        sb.setOnClickListener {
+            si = (si + 1) % subs.size
+            sb.text = "Môn: ${subs[si]}"
+        }
+        sc.addView(sb, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(6) })
+        val et = EditText(this)
+        et.hint = "Việc cần làm (vd: Dao động điều hòa)"
+        sc.addView(et)
+        val ed = EditText(this)
+        ed.hint = "Thời lượng (phút)"
+        ed.inputType = InputType.TYPE_CLASS_NUMBER
+        sc.addView(ed)
+        sc.addView(btn("Thêm việc") {
+            val t = et.text.toString().trim()
+            if (t.isEmpty()) {
+                Toast.makeText(this, "Hãy nhập tên việc.", Toast.LENGTH_SHORT).show()
+            } else {
+                val o = JSONObject()
+                o.put("day", T.key(T.dayStart(System.currentTimeMillis())))
+                o.put("subject", subs[si])
+                o.put("title", t)
+                o.put("dur", ed.text.toString().toIntOrNull() ?: 0)
+                o.put("done", false)
+                tasks.put(o)
+                saveTasks(tasks)
+                buildHome()
+            }
+        })
+        ll.addView(sc)
+
+        val ov = card()
+        ov.addView(tv("✨ Tổng quan", 16f, true))
+        ov.addView(tv("Các tiện ích chi tiết nằm trong tab Cuộc sống. Trang chủ ưu tiên thời gian sử dụng và lịch học.", 13f, false, mut))
+        ov.addView(btn("Màn hình & giới hạn ứng dụng") { showTab(0) })
+        ov.addView(btn("Nhắc việc & sức khoẻ") { showTab(2) })
+        ll.addView(ov)
+    }
+
+    private fun lifeCard(ll: LinearLayout, icon: String, title: String, desc: String, bottom: String, f: () -> Unit) {
+        val c = card()
+        val ic = tv(icon, 22f, false, deep)
+        ic.gravity = Gravity.CENTER
+        val ig = GradientDrawable()
+        ig.cornerRadius = dp(14).toFloat()
+        ig.setColor(Color.parseColor("#FFF0E2"))
+        ic.background = ig
+        c.addView(ic, LinearLayout.LayoutParams(dp(44), dp(44)))
+        val t = tv(title, 17f, true)
+        t.setPadding(0, dp(8), 0, 0)
+        c.addView(t)
+        c.addView(tv(desc, 13f, false, mut))
+        val b = tv(bottom, 12f, true, deep)
+        b.setPadding(0, dp(8), 0, 0)
+        c.addView(b)
+        c.setOnClickListener { f() }
+        ll.addView(c)
+    }
+
+    private fun buildMenu() {
+        val ll = lMenu
+        ll.removeAllViews()
+        val title = when (tab) { 12 -> "Học tập"; 13 -> "Giải trí"; else -> "Cuộc sống" }
+        val sub = when (tab) { 12 -> "Ghi chú, tiến độ và từ vựng"; 13 -> "Thư giãn sau khi học"; else -> "Các tiện ích hằng ngày" }
+        val ttl = tv(title, 22f, true)
+        ttl.setPadding(0, dp(8), 0, 0)
+        ll.addView(ttl)
+        val st = tv(sub, 13f, false, mut)
+        st.setPadding(0, 0, 0, dp(10))
+        ll.addView(st)
+        when (tab) {
+            12 -> {
+                lifeCard(ll, "📝", "Ghi chú & mục tiêu", "Lưu nội dung cần nhớ và theo dõi mục tiêu.", "Mở ghi chú ↗") { life3Parent = 12; showTab(3) }
+                lifeCard(ll, "🔤", "Tiếng Anh", "Từ vựng, thẻ nhớ, ngữ pháp, dịch ngược.", "Mở tiếng Anh ↗") { showTab(7) }
+                lifeCard(ll, "∑", "Toán & Lý", "Công thức, trường hợp áp dụng và lưu ý.", "Mở công thức ↗") { showTab(6) }
+            }
+            13 -> {
+                lifeCard(ll, "🎮", "Trò chơi", "Các trò chơi nhỏ, kể cả lái xe 3 làn.", "Mở trò chơi ↗") { showTab(4) }
+            }
+            else -> {
+                lifeCard(ll, "💰", "Quỹ tiền", "Quản lý số dư, thu nhập, chi tiêu và các khoản nợ.", "Mở quản lý tiền ↗") { life3Parent = 11; showTab(3) }
+                lifeCard(ll, "♡", "Sức khỏe", "Nước uống, vận động và dinh dưỡng.", "Mở sức khỏe ↗") { showTab(5) }
+                lifeCard(ll, "▤", "Học tập", "Ghi chú, tiến độ học tập và từ vựng.", "Mở học tập ↗") { showTab(12) }
+                lifeCard(ll, "♧", "Giải trí", "Trò chơi và hoạt động thư giãn.", "Mở giải trí ↗") { showTab(13) }
+                lifeCard(ll, "✿", "Nhãn dán", "Tạo nhãn dán và duyệt bộ sưu tập.", "Mở nhãn dán ↗") { showTab(14) }
+            }
+        }
+    }
+
+    private fun buildProfile() {
+        val ll = lProf
+        ll.removeAllViews()
+        val ttl = tv("Hồ sơ cá nhân", 22f, true)
+        ttl.setPadding(0, dp(8), 0, dp(10))
+        ll.addView(ttl)
+        profCard(ll)
+    }
+
+    /* ----- Nhãn dán ----- */
+    private fun renderSticker(): android.graphics.Bitmap {
+        val sz = 512
+        val bmp = android.graphics.Bitmap.createBitmap(sz, sz, android.graphics.Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp)
+        val pad = 22f
+        val outer = android.graphics.RectF(pad, pad, sz - pad, sz - pad)
+        val inner = android.graphics.RectF(pad + 14, pad + 14, sz - pad - 14, sz - pad - 14)
+        fun shapePath(r: android.graphics.RectF, rad: Float): android.graphics.Path {
+            val pa = android.graphics.Path()
+            if (stShape == 0) pa.addOval(r, android.graphics.Path.Direction.CW) else pa.addRoundRect(r, rad, rad, android.graphics.Path.Direction.CW)
+            return pa
+        }
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = Color.WHITE
+        p.setShadowLayer(10f, 0f, 4f, 0x55000000)
+        cv.drawPath(shapePath(outer, 90f), p)
+        p.clearShadowLayer()
+        cv.save()
+        cv.clipPath(shapePath(inner, 76f))
+        val ph = stPhoto
+        if (ph != null) {
+            val k = Math.max(inner.width() / ph.width, inner.height() / ph.height)
+            val w = ph.width * k
+            val h = ph.height * k
+            cv.drawBitmap(ph, null, android.graphics.RectF(inner.centerX() - w / 2, inner.centerY() - h / 2, inner.centerX() + w / 2, inner.centerY() + h / 2), Paint(Paint.FILTER_BITMAP_FLAG))
+        } else {
+            cv.drawColor(stBg)
+        }
+        val text = stText.trim()
+        if (text.isNotEmpty()) {
+            val lines = text.split("\n").take(3)
+            val tp = Paint(Paint.ANTI_ALIAS_FLAG)
+            tp.typeface = Typeface.DEFAULT_BOLD
+            tp.textAlign = Paint.Align.CENTER
+            val isEmoji = ph == null && lines.size == 1 && text.codePointCount(0, text.length) <= 3
+            var size = if (isEmoji) 260f else 120f
+            val maxW = inner.width() - 40f
+            for (l in lines) {
+                tp.textSize = size
+                while (tp.measureText(l) > maxW && size > 20f) {
+                    size -= 4f
+                    tp.textSize = size
+                }
+            }
+            tp.textSize = size
+            val lh = size * 1.15f
+            val startY = if (ph != null) inner.bottom - 28f - lh * (lines.size - 1) else inner.centerY() - lh * lines.size / 2 + lh * 0.82f
+            for ((i, l) in lines.withIndex()) {
+                val y = startY + i * lh
+                if (ph != null || !isEmoji) {
+                    val sp = Paint(tp)
+                    sp.style = Paint.Style.STROKE
+                    sp.strokeWidth = size * 0.14f
+                    sp.color = if (ph != null) Color.BLACK else Color.parseColor("#44000000")
+                    cv.drawText(l, inner.centerX(), y, sp)
+                }
+                tp.color = Color.WHITE
+                cv.drawText(l, inner.centerX(), y, tp)
+            }
+        }
+        cv.restore()
+        return bmp
+    }
+
+    private fun stickerFiles(): List<java.io.File> {
+        val dir = java.io.File(filesDir, "stickers")
+        return (dir.listFiles()?.filter { it.name.endsWith(".png") } ?: emptyList()).sortedByDescending { it.name }
+    }
+
+    private fun buildStickers() {
+        val ll = lStick
+        ll.removeAllViews()
+        val ttl = tv("Nhãn dán", 22f, true)
+        ttl.setPadding(0, dp(8), 0, 0)
+        ll.addView(ttl)
+        val sub = tv("Tạo nhãn dán từ chữ, emoji hoặc ảnh của bạn", 13f, false, mut)
+        sub.setPadding(0, 0, 0, dp(10))
+        ll.addView(sub)
+
+        val c = card()
+        c.addView(tv("Tạo nhãn dán", 16f, true))
+        val preview = ImageView(this)
+        preview.setImageBitmap(renderSticker())
+        c.addView(preview, LinearLayout.LayoutParams(dp(180), dp(180)).also { it.gravity = Gravity.CENTER_HORIZONTAL; it.topMargin = dp(8) })
+        val et = EditText(this)
+        et.hint = "Chữ hoặc emoji (xuống dòng được)"
+        et.setText(stText)
+        et.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                stText = s?.toString() ?: ""
+                preview.setImageBitmap(renderSticker())
+            }
+        })
+        c.addView(et)
+        val colors = arrayOf("#F26B1D", "#EF4444", "#EAB308", "#22C55E", "#0EA5E9", "#8B5CF6", "#EC4899", "#334155")
+        val sw = LinearLayout(this)
+        sw.setPadding(0, dp(8), 0, dp(4))
+        for (hex in colors) {
+            val v = View(this)
+            val g = GradientDrawable()
+            g.shape = GradientDrawable.OVAL
+            g.setColor(Color.parseColor(hex))
+            v.background = g
+            v.setOnClickListener {
+                stBg = Color.parseColor(hex)
+                preview.setImageBitmap(renderSticker())
+            }
+            sw.addView(v, LinearLayout.LayoutParams(dp(30), dp(30)).also { it.rightMargin = dp(8) })
+        }
+        c.addView(sw)
+        val row = LinearLayout(this)
+        val shapeBtn = seg(if (stShape == 0) "Hình tròn" else "Bo góc", false) { }
+        shapeBtn.setOnClickListener {
+            stShape = 1 - stShape
+            shapeBtn.text = if (stShape == 0) "Hình tròn" else "Bo góc"
+            preview.setImageBitmap(renderSticker())
+        }
+        row.addView(shapeBtn, LinearLayout.LayoutParams(0, -2, 1f).also { it.rightMargin = dp(6) })
+        row.addView(seg(if (stPhoto == null) "Chọn ảnh" else "Bỏ ảnh", false) {
+            if (stPhoto != null) {
+                stPhoto = null
+                buildStickers()
+            } else {
+                try {
+                    startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 21)
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Không mở được thư viện ảnh.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        c.addView(row)
+        c.addView(btn("Lưu vào bộ sưu tập") {
+            try {
+                val dir = java.io.File(filesDir, "stickers")
+                dir.mkdirs()
+                val f = java.io.File(dir, "s_" + System.currentTimeMillis() + ".png")
+                java.io.FileOutputStream(f).use { renderSticker().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                Toast.makeText(this, "Đã lưu nhãn dán.", Toast.LENGTH_SHORT).show()
+                buildStickers()
+            } catch (e: Exception) {
+                Toast.makeText(this, "Không lưu được: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        })
+        ll.addView(c)
+
+        val files = stickerFiles()
+        val gc = card()
+        gc.addView(tv("Bộ sưu tập (${files.size})", 16f, true))
+        if (files.isEmpty()) {
+            gc.addView(tv("Chưa có nhãn dán nào. Tạo cái đầu tiên ở trên.", 13f, false, mut))
+        } else {
+            var rowL: LinearLayout? = null
+            for ((i, f) in files.withIndex()) {
+                if (i % 3 == 0) {
+                    rowL = LinearLayout(this)
+                    gc.addView(rowL, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+                }
+                val iv = ImageView(this)
+                val o = android.graphics.BitmapFactory.Options()
+                o.inSampleSize = 4
+                iv.setImageBitmap(android.graphics.BitmapFactory.decodeFile(f.path, o))
+                iv.setPadding(dp(4), dp(4), dp(4), dp(4))
+                val bg = GradientDrawable()
+                bg.cornerRadius = dp(12).toFloat()
+                bg.setColor(Color.parseColor("#F4EAE2"))
+                iv.background = bg
+                iv.setOnClickListener {
+                    AlertDialog.Builder(this).setItems(arrayOf("Chia sẻ", "Xoá")) { _, w ->
+                        if (w == 0) {
+                            val uri = Uri.parse("content://" + FileShare.AUTH + "/st/" + Uri.encode(f.name))
+                            val it2 = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            startActivity(Intent.createChooser(it2, "Chia sẻ nhãn dán"))
+                        } else {
+                            f.delete()
+                            buildStickers()
+                        }
+                    }.show()
+                }
+                rowL!!.addView(iv, LinearLayout.LayoutParams(0, dp(104), 1f).also { it.rightMargin = dp(6) })
+            }
+            val rem = files.size % 3
+            if (rem != 0) for (k in 0 until 3 - rem) rowL!!.addView(View(this), LinearLayout.LayoutParams(0, dp(104), 1f))
+        }
+        ll.addView(gc)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 21 && resultCode == RESULT_OK && data?.data != null) {
+            try {
+                val u = data.data!!
+                val o = android.graphics.BitmapFactory.Options()
+                o.inJustDecodeBounds = true
+                contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
+                var k = 1
+                while (o.outWidth / k > 1200 || o.outHeight / k > 1200) k *= 2
+                val o2 = android.graphics.BitmapFactory.Options()
+                o2.inSampleSize = k
+                stPhoto = contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o2) }
+                if (tab == 14) buildStickers()
+            } catch (e: Exception) {
+                Toast.makeText(this, "Không đọc được ảnh.", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun mailOwner() {
@@ -774,7 +1233,7 @@ class MainActivity : Activity() {
             runOnUiThread { checkLicense() }
             val had = Updater.available(applicationContext)
             Updater.check(applicationContext, false)
-            if (!had && Updater.available(applicationContext)) runOnUiThread { if (tab == 0 || tab == 1 || tab == 9) refresh() }
+            if (!had && Updater.available(applicationContext)) runOnUiThread { if (tab == 0 || tab == 1 || tab == 9 || tab == 10) refresh() }
         }.start()
     }
 
@@ -803,22 +1262,29 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if ((tab == 3 || tab == 7) && web.canGoBack()) web.goBack() else if (tab == 9) showTab(prevTab) else if (tab != 0) showTab(0) else super.onBackPressed()
+        if ((tab == 3 || tab == 7) && web.canGoBack()) web.goBack() else if (ovl(tab)) showTab(prevTab) else if (parentOf(tab) >= 0) showTab(parentOf(tab)) else if (tab != 10) showTab(10) else super.onBackPressed()
     }
+
+    private fun ovl(i: Int) = i == 8 || i == 9 || i == 15
+    private fun grpOf(i: Int) = when (i) { 10, 0, 2 -> 0; 1 -> 1; else -> 2 }
+    private fun parentOf(i: Int): Int = when (i) { 0, 2 -> 10; 3 -> life3Parent; 4 -> 13; 5 -> 11; 6, 7 -> 12; 12, 13, 14 -> 11; else -> -1 }
 
     private fun showTab(i: Int) {
         val feat = when (i) { 3 -> "notes"; 4 -> "games"; 5 -> "health"; 6 -> "science"; 7 -> "english"; 8 -> "files"; else -> "" }
         if (feat.isNotEmpty() && RemoteConfig.isOff(this, feat)) {
             Toast.makeText(this, RemoteConfig.offMessage(this), Toast.LENGTH_LONG).show()
-            if (tab == i) showTab(0)
+            if (tab == i) showTab(10)
             return
         }
         if (i != 4 && chrome.isNotEmpty() && chrome[0].visibility == View.GONE) { GameBridge().fullscreen(false); gameWeb.evaluateJavascript("window.exitFs&&exitFs()", null) }
-        if (i == 9 && tab != 9) prevTab = tab
+        if (ovl(i) && !ovl(tab)) prevTab = tab
         tab = i
-        val g = if (i == 9) (if (prevTab == 0 || prevTab == 1 || prevTab == 2) 0 else if (prevTab == 7 || prevTab == 6) 2 else 1) else if (i == 0 || i == 1 || i == 2) 0 else if (i == 7 || i == 6) 2 else 1
-        if (i != 9) lastPage[g] = i
+        val g = if (ovl(i)) grpOf(prevTab) else grpOf(i)
         sSet.visibility = if (i == 9) View.VISIBLE else View.GONE
+        sProf.visibility = if (i == 15) View.VISIBLE else View.GONE
+        sHome.visibility = if (i == 10) View.VISIBLE else View.GONE
+        sMenu.visibility = if (i == 11 || i == 12 || i == 13) View.VISIBLE else View.GONE
+        sStick.visibility = if (i == 14) View.VISIBLE else View.GONE
         sTime.visibility = if (i == 0) View.VISIBLE else View.GONE
         sFocus.visibility = if (i == 1) View.VISIBLE else View.GONE
         sHealth.visibility = if (i == 2) View.VISIBLE else View.GONE
@@ -834,21 +1300,18 @@ class MainActivity : Activity() {
         sciWeb.visibility = if (i == 6) View.VISIBLE else View.GONE
         if (i == 5) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         subRow.removeAllViews()
-        if (i == 9) {
-            subRow.addView(seg("‹ Quay lại", false) { showTab(prevTab) }, LinearLayout.LayoutParams(-2, -2))
-        } else for (k in groupPages[g].indices) {
-            val pg = groupPages[g][k]
-            val b = seg(groupNames[g][k], pg == i) { showTab(pg) }
-            val lp = LinearLayout.LayoutParams(0, -2, 1f)
-            if (k < groupPages[g].size - 1) lp.rightMargin = dp(6)
-            subRow.addView(b, lp)
-        }
+        val back = if (ovl(i)) prevTab else parentOf(i)
+        if (back >= 0) {
+            subRow.visibility = View.VISIBLE
+            subRow.addView(seg("‹ Quay lại", false) { showTab(back) }, LinearLayout.LayoutParams(-2, -2))
+        } else subRow.visibility = View.GONE
         for (k in 0 until 3) {
-            navItems[k].setTextColor(if (k == g && i != 9) deep else mut)
-            navItems[k].typeface = if (k == g && i != 9) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            val on = k == g && !ovl(i)
+            navItems[k].setTextColor(if (on) deep else mut)
+            navItems[k].typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             navItems[k].background = GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
-                setColor(if (k == g && i != 9) Color.parseColor("#FFF0E3") else Color.TRANSPARENT)
+                setColor(if (on) Color.parseColor("#FFF0E3") else Color.TRANSPARENT)
             }
         }
         refresh()
@@ -1045,6 +1508,10 @@ class MainActivity : Activity() {
     private fun refresh() {
         when (tab) {
             0 -> buildTime()
+            10 -> buildHome()
+            11, 12, 13 -> buildMenu()
+            14 -> buildStickers()
+            15 -> buildProfile()
             1 -> buildFocus()
             2 -> buildHealth()
             8 -> buildDown()
@@ -1938,7 +2405,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Đã lưu.$bmiTxt Lời khuyên ở tab Bản thân đã cập nhật.", Toast.LENGTH_LONG).show()
             wellWeb.evaluateJavascript("try{draw()}catch(e){}", null)
             folds["Thông tin cá nhân"] = false
-            buildSettings()
+            buildProfile()
         })
     }
 
@@ -1949,7 +2416,11 @@ class MainActivity : Activity() {
         val ttl = tv("Cài đặt", 22f, true)
         ttl.setPadding(0, dp(8), 0, dp(10))
         ll.addView(ttl)
-        profCard(ll)
+        val dc = card()
+        dc.addView(tv("Tệp tải xuống", 15f, true))
+        dc.addView(tv("Xem, mở và dọn tệp trong thư mục Tải xuống.", 12f, false, mut))
+        dc.addView(btn("Mở trình quản lý tệp") { showTab(8) })
+        ll.addView(dc)
         val st = card()
         val running = monitorOn()
         st.addView(

@@ -25,6 +25,12 @@ class FileShare : ContentProvider() {
     }
 
     private fun resolve(uri: Uri): File {
+        val segs = uri.pathSegments
+        if (segs.size >= 2 && segs[0] == "st") {
+            val sf = File(File(context!!.filesDir, "stickers"), segs[1])
+            if (segs[1].contains("/") || !sf.isFile) throw FileNotFoundException(segs[1])
+            return sf
+        }
         val name = uri.lastPathSegment ?: throw FileNotFoundException()
         val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
         val f = File(dir, name)

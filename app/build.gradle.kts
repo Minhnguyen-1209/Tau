@@ -4,6 +4,9 @@ plugins {
 }
 
 val run: Int = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+val verProps = java.util.Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }
+val verMajor: String = verProps.getProperty("major", "2")
+val verMinor: Int = Math.max(0, run - verProps.getProperty("base", "0").toInt())
 
 android {
     namespace = "com.cuatoi.app"
@@ -14,7 +17,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = run
-        versionName = "2.$run"
+        versionName = "$verMajor.$verMinor"
     }
 
     // Khoá ký cố định: mọi bản build đều cùng chữ ký nên cài đè được và giữ nguyên dữ liệu.
