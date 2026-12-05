@@ -1,10 +1,12 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
 val run: Int = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-val verProps = java.util.Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }
+val verProps = Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }
 val verMajor: String = verProps.getProperty("major", "2")
 val verMinor: Int = Math.max(0, run - verProps.getProperty("base", "0").toInt())
 
