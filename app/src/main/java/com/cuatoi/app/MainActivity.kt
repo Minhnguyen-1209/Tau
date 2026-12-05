@@ -109,12 +109,12 @@ class BarChart(c: Context) : View(c) {
 }
 
 class MainActivity : Activity() {
-    private val orange = Color.parseColor("#F26B1D")
-    private val deep = Color.parseColor("#C2410C")
-    private val ink = Color.parseColor("#1F2937")
-    private val mut = Color.parseColor("#6B7280")
-    private val cream = Color.parseColor("#FAF5F0")
-    private val line = Color.parseColor("#EFE6DE")
+    private val orange = Color.parseColor("#E98242")
+    private val deep = Color.parseColor("#C9682D")
+    private val ink = Color.parseColor("#573D2D")
+    private val mut = Color.parseColor("#95745D")
+    private val cream = Color.parseColor("#FBF4E8")
+    private val line = Color.parseColor("#EAD9C7")
     private val folds = HashMap<String, Boolean>()
     private val groupPages = arrayOf(intArrayOf(0, 1, 2), intArrayOf(5, 3, 4, 8), intArrayOf(7, 6))
     private val groupNames = arrayOf(arrayOf("Màn hình", "Tập trung", "Nhắc việc"), arrayOf("Sức khỏe", "Ghi chú", "Giải trí", "Thiết bị"), arrayOf("Tiếng Anh", "Toán & Lý"))
@@ -338,12 +338,12 @@ class MainActivity : Activity() {
         val l = LinearLayout(this)
         l.orientation = LinearLayout.VERTICAL
         val g = GradientDrawable()
-        g.setColor(Color.WHITE)
-        g.setStroke(dp(1), Color.parseColor("#F0DFD0"))
-        g.cornerRadius = dp(22).toFloat()
+        g.setColor(Color.parseColor("#FFFDF9"))
+        g.setStroke(dp(1), Color.parseColor("#EAD9C7"))
+        g.cornerRadius = dp(20).toFloat()
         l.background = g
         l.clipToOutline = true
-        l.elevation = dp(2).toFloat()
+        l.elevation = dp(1).toFloat()
         l.setPadding(dp(18), dp(16), dp(18), dp(16))
         val lp = LinearLayout.LayoutParams(-1, -2)
         lp.bottomMargin = dp(12)
@@ -608,25 +608,24 @@ class MainActivity : Activity() {
         val ttl = tv("Tau", 20f, true)
         ttl.setPadding(dp(10), 0, 0, 0)
         top.addView(ttl, LinearLayout.LayoutParams(0, -2, 1f))
-        hdrStatus = tv("", 12f, true, mut)
+        hdrStatus = tv("", 11f, true, mut)
+        hdrStatus.maxLines = 1
         hdrStatus.setOnClickListener { showTab(1) }
         top.addView(hdrStatus)
-        val prof = TextView(this)
-        prof.text = "♙"
-        prof.textSize = 24f
-        prof.setTextColor(deep)
-        prof.gravity = Gravity.CENTER
-        prof.contentDescription = "Hồ sơ"
-        prof.setOnClickListener { if (tab == 15) showTab(prevTab) else showTab(15) }
-        top.addView(prof, LinearLayout.LayoutParams(dp(44), dp(44)).also { it.leftMargin = dp(2) })
-        val gear = TextView(this)
-        gear.text = "⚙"
-        gear.textSize = 22f
-        gear.setTextColor(deep)
-        gear.gravity = Gravity.CENTER
-        gear.contentDescription = "Cài đặt"
-        gear.setOnClickListener { if (tab == 9) showTab(prevTab) else showTab(9) }
-        top.addView(gear, LinearLayout.LayoutParams(dp(44), dp(44)).also { it.leftMargin = dp(2) })
+        fun pillBtn(txt: String, f: () -> Unit): TextView {
+            val v = tv(txt, 12f, true, ink)
+            v.gravity = Gravity.CENTER
+            v.setPadding(dp(10), dp(8), dp(10), dp(8))
+            val bg = GradientDrawable()
+            bg.setColor(Color.parseColor("#FFFDF9"))
+            bg.setStroke(dp(1), line)
+            bg.cornerRadius = dp(12).toFloat()
+            v.background = bg
+            v.setOnClickListener { f() }
+            return v
+        }
+        top.addView(pillBtn("⚙ Cài đặt") { if (tab == 9) showTab(prevTab) else showTab(9) }, LinearLayout.LayoutParams(-2, -2).also { it.leftMargin = dp(6) })
+        top.addView(pillBtn("♙ Hồ sơ") { if (tab == 15) showTab(prevTab) else showTab(15) }, LinearLayout.LayoutParams(-2, -2).also { it.leftMargin = dp(6) })
         col.addView(top, LinearLayout.LayoutParams(-1, -2))
         chrome.add(top)
 
@@ -688,13 +687,12 @@ class MainActivity : Activity() {
         val nav = LinearLayout(this)
         nav.setBackgroundColor(Color.WHITE)
         nav.setPadding(dp(8), dp(6), dp(8), dp(6))
-        val names = arrayOf("⌂\nTrang chủ", "◷\nTập trung", "♧\nCuộc sống")
+        val names = arrayOf("⌂  Trang chủ", "◷  Tập trung", "♧  Cuộc sống")
         navItems = Array(3) { g ->
             val t = TextView(this)
             t.text = names[g]
             t.gravity = Gravity.CENTER
-            t.textSize = 12f
-            t.setLineSpacing(0f, 0.95f)
+            t.textSize = 13f
             t.setPadding(0, dp(8), 0, dp(8))
             t.minHeight = dp(48)
             t.background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.TRANSPARENT) }
@@ -785,8 +783,21 @@ class MainActivity : Activity() {
         sg.setStroke(dp(2), orange)
         sg.cornerRadius = dp(22).toFloat()
         sc.background = sg
-        sc.addView(tv("📣 Lịch học & thông báo", 16f, true))
-        sc.addView(tv("Việc cần làm hôm nay. Giữ lâu một việc để xoá.", 12f, false, mut))
+        val sh = LinearLayout(this)
+        sh.gravity = Gravity.CENTER_VERTICAL
+        val shc = LinearLayout(this)
+        shc.orientation = LinearLayout.VERTICAL
+        shc.addView(tv("📣 Lịch học & thông báo", 16f, true))
+        shc.addView(tv("Việc cần làm hôm nay · giữ lâu để xoá", 12f, false, mut))
+        sh.addView(shc, LinearLayout.LayoutParams(0, -2, 1f))
+        val chip = tv("Hôm nay", 12f, true, deep)
+        chip.setPadding(dp(10), dp(6), dp(10), dp(6))
+        val cg = GradientDrawable()
+        cg.setColor(Color.parseColor("#F8E7D7"))
+        cg.cornerRadius = dp(12).toFloat()
+        chip.background = cg
+        sh.addView(chip)
+        sc.addView(sh)
         val note = RemoteConfig.notice(this)
         if (note.isNotEmpty()) {
             val n = tv("📢 $note", 13f)
@@ -814,8 +825,11 @@ class MainActivity : Activity() {
             col.addView(tv(o.optString("title"), 15f, true))
             val d = o.optInt("dur", 0)
             if (d > 0) col.addView(tv("Thời lượng: " + (if (d % 60 == 0) "${d / 60} tiếng" else "$d phút"), 12f, false, mut))
-            row.addView(cb)
+            cb.text = if (isDone) "Đã xong" else "Chưa xong"
+            cb.textSize = 12f
+            cb.typeface = Typeface.DEFAULT_BOLD
             row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(cb)
             cb.setOnCheckedChangeListener { _, c ->
                 o.put("done", c)
                 saveTasks(tasks)
@@ -882,7 +896,34 @@ class MainActivity : Activity() {
     }
 
     private fun lifeCard(ll: LinearLayout, icon: String, title: String, desc: String, bottom: String, f: () -> Unit) {
+        val c = lifeCardV(icon, title, desc, bottom, f)
+        ll.addView(c)
+    }
+
+    private fun lifeGrid(ll: LinearLayout, items: List<Array<Any>>) {
+        var i = 0
+        while (i < items.size) {
+            val r = LinearLayout(this)
+            for (k in 0..1) {
+                val lp = LinearLayout.LayoutParams(0, -2, 1f)
+                lp.leftMargin = if (k == 1) dp(5) else 0
+                lp.rightMargin = if (k == 0) dp(5) else 0
+                if (i + k < items.size) {
+                    val it2 = items[i + k]
+                    @Suppress("UNCHECKED_CAST")
+                    val c = lifeCardV(it2[0] as String, it2[1] as String, it2[2] as String, it2[3] as String, it2[4] as () -> Unit)
+                    c.layoutParams = lp
+                    r.addView(c)
+                } else r.addView(View(this), lp)
+            }
+            ll.addView(r, LinearLayout.LayoutParams(-1, -2))
+            i += 2
+        }
+    }
+
+    private fun lifeCardV(icon: String, title: String, desc: String, bottom: String, f: () -> Unit): LinearLayout {
         val c = card()
+        c.minimumHeight = dp(150)
         val ic = tv(icon, 22f, false, deep)
         ic.gravity = Gravity.CENTER
         val ig = GradientDrawable()
@@ -898,7 +939,7 @@ class MainActivity : Activity() {
         b.setPadding(0, dp(8), 0, 0)
         c.addView(b)
         c.setOnClickListener { f() }
-        ll.addView(c)
+        return c
     }
 
     private fun buildMenu() {
@@ -913,21 +954,21 @@ class MainActivity : Activity() {
         st.setPadding(0, 0, 0, dp(10))
         ll.addView(st)
         when (tab) {
-            12 -> {
-                lifeCard(ll, "📝", "Ghi chú & mục tiêu", "Lưu nội dung cần nhớ và theo dõi mục tiêu.", "Mở ghi chú ↗") { life3Parent = 12; showTab(3) }
-                lifeCard(ll, "🔤", "Tiếng Anh", "Từ vựng, thẻ nhớ, ngữ pháp, dịch ngược.", "Mở tiếng Anh ↗") { showTab(7) }
-                lifeCard(ll, "∑", "Toán & Lý", "Công thức, trường hợp áp dụng và lưu ý.", "Mở công thức ↗") { showTab(6) }
-            }
-            13 -> {
-                lifeCard(ll, "🎮", "Trò chơi", "Các trò chơi nhỏ, kể cả lái xe 3 làn.", "Mở trò chơi ↗") { showTab(4) }
-            }
-            else -> {
-                lifeCard(ll, "💰", "Quỹ tiền", "Quản lý số dư, thu nhập, chi tiêu và các khoản nợ.", "Mở quản lý tiền ↗") { life3Parent = 11; showTab(3) }
-                lifeCard(ll, "♡", "Sức khỏe", "Nước uống, vận động và dinh dưỡng.", "Mở sức khỏe ↗") { showTab(5) }
-                lifeCard(ll, "▤", "Học tập", "Ghi chú, tiến độ học tập và từ vựng.", "Mở học tập ↗") { showTab(12) }
-                lifeCard(ll, "♧", "Giải trí", "Trò chơi và hoạt động thư giãn.", "Mở giải trí ↗") { showTab(13) }
-                lifeCard(ll, "✿", "Nhãn dán", "Tạo nhãn dán và duyệt bộ sưu tập.", "Mở nhãn dán ↗") { showTab(14) }
-            }
+            12 -> lifeGrid(ll, listOf(
+                arrayOf<Any>("📝", "Ghi chú & mục tiêu", "Lưu nội dung cần nhớ và mục tiêu.", "Mở ghi chú ↗", { life3Parent = 12; showTab(3) }),
+                arrayOf<Any>("🔤", "Tiếng Anh", "Từ vựng, thẻ nhớ, ngữ pháp, dịch ngược.", "Mở tiếng Anh ↗", { showTab(7) }),
+                arrayOf<Any>("∑", "Toán & Lý", "Công thức, trường hợp áp dụng, lưu ý.", "Mở công thức ↗", { showTab(6) })
+            ))
+            13 -> lifeGrid(ll, listOf(
+                arrayOf<Any>("🎮", "Trò chơi", "Các trò chơi nhỏ, kể cả lái xe 3 làn.", "Mở trò chơi ↗", { showTab(4) })
+            ))
+            else -> lifeGrid(ll, listOf(
+                arrayOf<Any>("💰", "Quỹ tiền", "Quản lý số dư, thu nhập, chi tiêu và các khoản nợ.", "Mở quản lý tiền ↗", { life3Parent = 11; showTab(3) }),
+                arrayOf<Any>("♡", "Sức khỏe", "Nước uống, vận động và dinh dưỡng.", "Mở sức khỏe ↗", { showTab(5) }),
+                arrayOf<Any>("▤", "Học tập", "Ghi chú, tiến độ học tập và từ vựng.", "Mở học tập ↗", { showTab(12) }),
+                arrayOf<Any>("♧", "Giải trí", "Trò chơi và hoạt động thư giãn.", "Mở giải trí ↗", { showTab(13) }),
+                arrayOf<Any>("✿", "Nhãn dán", "Tạo nhãn dán và duyệt bộ sưu tập.", "Mở nhãn dán ↗", { showTab(14) })
+            ))
         }
     }
 
@@ -1311,7 +1352,7 @@ class MainActivity : Activity() {
             navItems[k].typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             navItems[k].background = GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
-                setColor(if (on) Color.parseColor("#FFF0E3") else Color.TRANSPARENT)
+                setColor(if (on) Color.parseColor("#F5DFC9") else Color.TRANSPARENT)
             }
         }
         refresh()
@@ -2142,20 +2183,57 @@ class MainActivity : Activity() {
     }
 
     /* ---------- Tab 2: Tập trung ---------- */
+    private var fcMode = 0
+    private var fcMin = 25
+    private var focusTimer: TextView? = null
+
     private fun updateFocusLabel() {
-        val l = focusLabel ?: return
-        val left = Store.focusEnd(this) - System.currentTimeMillis()
+        val l = focusLabel
+        val tm = focusTimer
+        val now = System.currentTimeMillis()
+        val left = Store.focusEnd(this) - now
+        val pr = Store.p(this)
         if (left > 0) {
-            val sec = (left / 1000) % 60
-            val st = if (sec < 10) "0$sec" else "$sec"
-            l.text = "Đang tập trung · còn ${left / 60000}:$st"
-            val wait = Store.p(this).getInt("stop_wait", 30)
-            val req = Store.p(this).getLong("stop_req", 0L)
-            val el = if (req > 0) (System.currentTimeMillis() - req) / 1000 else -1L
-            stopBtn?.text = if (el < 0 || el > wait + 120) "Dừng" else if (el < wait) "Dừng (${wait - el}s)" else "Dừng ✔ bấm lại"
+            if (pr.getInt("fc_plan", 0) >= 720) {
+                tm?.text = "∞"
+                l?.text = "Đang tập trung · đã ${(now - pr.getLong("fc_start", now)) / 60000} phút"
+            } else {
+                val sec = (left / 1000) % 60
+                tm?.text = String.format("%02d:%02d", left / 60000, sec)
+                l?.text = "Đang tập trung"
+            }
+            val wait = pr.getInt("stop_wait", 30)
+            val req = pr.getLong("stop_req", 0L)
+            val el = if (req > 0) (now - req) / 1000 else -1L
+            stopBtn?.text = if (el < 0 || el > wait + 120) "Dừng phiên" else if (el < wait) "Dừng (${wait - el}s)" else "Dừng ✔ bấm lại"
         } else {
-            l.text = "Chưa bật chế độ tập trung"
-            stopBtn?.text = "Dừng"
+            tm?.text = if (fcMode == 1) "∞" else String.format("%02d:00", fcMin)
+            l?.text = if (fcMode == 1) "Chế độ tập trung tức thì" else "Một phiên tập trung theo thời gian"
+            stopBtn?.text = "Bắt đầu phiên"
+        }
+    }
+
+    private fun tryStopFocus() {
+        val pr = Store.p(this)
+        if (Store.focusEnd(this) <= System.currentTimeMillis()) {
+            updateFocusLabel()
+        } else if (pr.getBoolean("strict", false)) {
+            Toast.makeText(this, "Đang ở chế độ nghiêm ngặt: phải chờ hết giờ mới dừng được", Toast.LENGTH_LONG).show()
+        } else {
+            val wait = pr.getInt("stop_wait", 30)
+            val req = pr.getLong("stop_req", 0L)
+            val el = if (req > 0) (System.currentTimeMillis() - req) / 1000 else -1L
+            if (wait > 0 && (el < 0 || el > wait + 120)) {
+                pr.edit().putLong("stop_req", System.currentTimeMillis()).apply()
+                Toast.makeText(this, "Hãy chờ $wait giây rồi bấm Dừng lần nữa để tắt", Toast.LENGTH_LONG).show()
+            } else if (el < wait) {
+                Toast.makeText(this, "Còn ${wait - el} giây nữa mới dừng được. Hít thở và quay lại việc đang làm nhé", Toast.LENGTH_SHORT).show()
+            } else {
+                pr.edit().putLong("stop_req", 0L).apply()
+                Store.focusFinish(this, System.currentTimeMillis())
+                Store.setFocusEnd(this, 0L)
+            }
+            updateFocusLabel()
         }
     }
 
@@ -2173,7 +2251,12 @@ class MainActivity : Activity() {
     private fun buildFocus() {
         val ll = lFocus
         ll.removeAllViews()
-        ll.addView(head("Tập trung & giới hạn"))
+        val pt = tv("Tập trung", 22f, true)
+        pt.setPadding(0, dp(8), 0, 0)
+        ll.addView(pt)
+        val ps = tv("Không gian dành cho phiên học sâu", 13f, false, mut)
+        ps.setPadding(0, 0, 0, dp(10))
+        ll.addView(ps)
         updateBanner(ll)
 
         if (!monitorOn() || !Settings.canDrawOverlays(this) || !Usage.hasAccess(this)) {
@@ -2184,45 +2267,121 @@ class MainActivity : Activity() {
             ll.addView(wc)
         }
 
+        val active = Store.focusEnd(this) > System.currentTimeMillis()
         val tc = card()
-        tc.addView(tv("Chế độ tập trung", 16f, true))
-        val fl = tv("", 15f, false, mut)
+        tc.gravity = Gravity.CENTER_HORIZONTAL
+        tc.setPadding(dp(18), dp(24), dp(18), dp(22))
+        val em = tv("⏱️", 30f)
+        em.gravity = Gravity.CENTER
+        tc.addView(em)
+        val t1 = tv("Chế độ tập trung", 17f, true)
+        t1.gravity = Gravity.CENTER
+        tc.addView(t1)
+        val segW = LinearLayout(this)
+        val sgb = GradientDrawable()
+        sgb.setColor(Color.parseColor("#F7EADD"))
+        sgb.cornerRadius = dp(13).toFloat()
+        segW.background = sgb
+        segW.setPadding(dp(4), dp(4), dp(4), dp(4))
+        for ((i, nm2) in arrayOf("Hẹn giờ", "Tập trung ngay").withIndex()) {
+            val b = Button(this)
+            b.text = nm2
+            b.isAllCaps = false
+            b.stateListAnimator = null
+            b.minHeight = 0
+            b.minimumHeight = 0
+            b.textSize = 13f
+            b.typeface = Typeface.DEFAULT_BOLD
+            b.setPadding(dp(14), dp(9), dp(14), dp(9))
+            val bg = GradientDrawable()
+            bg.cornerRadius = dp(10).toFloat()
+            bg.setColor(if (fcMode == i) Color.WHITE else Color.TRANSPARENT)
+            b.background = bg
+            b.setTextColor(if (fcMode == i) deep else mut)
+            b.setOnClickListener {
+                if (active) Toast.makeText(this, "Đang tập trung, dừng phiên rồi mới đổi chế độ được.", Toast.LENGTH_SHORT).show()
+                else {
+                    fcMode = i
+                    buildFocus()
+                }
+            }
+            segW.addView(b, LinearLayout.LayoutParams(-2, -2))
+        }
+        tc.addView(segW, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(14); it.gravity = Gravity.CENTER_HORIZONTAL })
+        val tm = tv("25:00", 54f, true, ink)
+        tm.gravity = Gravity.CENTER
+        tm.setPadding(0, dp(14), 0, dp(2))
+        focusTimer = tm
+        tc.addView(tm)
+        val fl = tv("", 14f, false, mut)
+        fl.gravity = Gravity.CENTER
         focusLabel = fl
         tc.addView(fl)
-        val row = LinearLayout(this)
-        for (m in intArrayOf(15, 25, 45, 60)) {
-            row.addView(btn("${m}p") { startFocus(m) }, LinearLayout.LayoutParams(0, -2, 1f))
-        }
-        val sb = btn("Dừng") {
-            val pr = Store.p(this)
-            if (Store.focusEnd(this) <= System.currentTimeMillis()) {
-                updateFocusLabel()
-            } else if (pr.getBoolean("strict", false)) {
-                Toast.makeText(this, "Đang ở chế độ nghiêm ngặt: phải chờ hết giờ mới dừng được", Toast.LENGTH_LONG).show()
-            } else {
-                val wait = pr.getInt("stop_wait", 30)
-                val req = pr.getLong("stop_req", 0L)
-                val el = if (req > 0) (System.currentTimeMillis() - req) / 1000 else -1L
-                if (wait > 0 && (el < 0 || el > wait + 120)) {
-                    pr.edit().putLong("stop_req", System.currentTimeMillis()).apply()
-                    Toast.makeText(this, "Hãy chờ $wait giây rồi bấm Dừng lần nữa để tắt", Toast.LENGTH_LONG).show()
-                } else if (el < wait) {
-                    Toast.makeText(this, "Còn ${wait - el} giây nữa mới dừng được. Hít thở và quay lại việc đang làm nhé", Toast.LENGTH_SHORT).show()
-                } else {
-                    pr.edit().putLong("stop_req", 0L).apply()
-                    Store.focusFinish(this, System.currentTimeMillis())
-                    Store.setFocusEnd(this, 0L)
-                }
-                updateFocusLabel()
+        if (fcMode == 0 && !active) {
+            val row = LinearLayout(this)
+            row.gravity = Gravity.CENTER
+            for (m in intArrayOf(15, 25, 45, 60)) {
+                row.addView(seg("${m}p", fcMin == m) { fcMin = m; buildFocus() }, LinearLayout.LayoutParams(-2, -2).also { it.rightMargin = dp(6) })
             }
+            tc.addView(row, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(8) })
+        }
+        val sb = btn("Bắt đầu phiên") {
+            if (Store.focusEnd(this) <= System.currentTimeMillis()) {
+                startFocus(if (fcMode == 1) 720 else fcMin)
+                buildFocus()
+            } else tryStopFocus()
         }
         stopBtn = sb
-        row.addView(sb, LinearLayout.LayoutParams(0, -2, 1f))
-        tc.addView(row)
+        (sb.layoutParams as LinearLayout.LayoutParams).topMargin = dp(14)
+        tc.addView(sb)
+        ll.addView(tc)
+        updateFocusLabel()
+
+        // Thống kê: thời gian tập trung hôm nay và chuỗi ngày
+        run {
+            val now0 = System.currentTimeMillis()
+            val t0 = T.dayStart(now0)
+            val hist = Store.focusHist(this)
+            var todayMin = 0L
+            val days = HashSet<Long>()
+            for (i in 0 until hist.length()) {
+                val o = hist.getJSONObject(i)
+                val st = o.getLong("s")
+                days.add(T.dayStart(st))
+                if (st >= t0) todayMin += o.getLong("d")
+            }
+            var streak = 0
+            var dd = if (days.contains(t0)) t0 else T.addDays(t0, -1)
+            while (days.contains(dd)) {
+                streak++
+                dd = T.addDays(dd, -1)
+            }
+            val r = LinearLayout(this)
+            for (k in 0..1) {
+                val c = card()
+                c.addView(tv(if (k == 0) "Thời gian tập trung hôm nay" else "Chuỗi ngày tập trung", 12f, false, mut))
+                val v = tv(if (k == 0) "$todayMin phút" else "$streak ngày", 22f, true)
+                v.setPadding(0, dp(6), 0, 0)
+                c.addView(v)
+                val lp = LinearLayout.LayoutParams(0, -2, 1f)
+                lp.leftMargin = if (k == 1) dp(5) else 0
+                lp.rightMargin = if (k == 0) dp(5) else 0
+                c.layoutParams = lp
+                r.addView(c)
+            }
+            ll.addView(r, LinearLayout.LayoutParams(-1, -2))
+        }
+
+        // Bảo vệ phiên tập trung
+        val pc = card()
+        pc.addView(tv("🛡️ Bảo vệ phiên tập trung", 16f, true))
         val sw0 = Store.p(this).getInt("stop_wait", 30)
-        tc.addView(btn("Chờ trước khi được dừng: ${if (sw0 > 0) "$sw0 giây" else "tắt"}") {
+        val wv = tv("Thời gian chờ thoát: ${if (sw0 > 0) "$sw0 giây" else "tắt"} · chạm để đổi", 14f, false, mut)
+        wv.setPadding(0, dp(8), 0, dp(4))
+        wv.setOnClickListener {
             askSec("Phải chờ bao nhiêu giây sau khi bấm Dừng (0 = dừng ngay)", sw0, 0, 600) { Store.p(this).edit().putInt("stop_wait", it).apply(); buildFocus() }
-        })
+        }
+        pc.addView(wv)
         val ssw = Switch(this)
         ssw.text = "Nghiêm ngặt: không cho dừng giữa chừng"
         ssw.textSize = 14f
@@ -2233,14 +2392,80 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Đang tập trung nên không tắt được chế độ nghiêm ngặt", Toast.LENGTH_LONG).show()
             } else Store.p(this).edit().putBoolean("strict", v).apply()
         }
-        tc.addView(ssw)
-        tc.addView(btn("Tick hết app giải trí để chặn") {
+        pc.addView(ssw)
+        pc.addView(tv("Khi bị chặn: đếm ngược ${MonitorService.fmtSec(Store.waitSec(this))}, mở ${MonitorService.fmtSec(Store.openSec(this))}, rồi khoá lại.", 12f, false, mut))
+        ll.addView(pc)
+
+        val sec = tv("Chặn app & giải trí (bấm + để mở)", 13f, true, mut)
+        sec.setPadding(dp(4), dp(6), 0, dp(8))
+        ll.addView(sec)
+
+        val lc = foldCard(ll, "Chặn app khi tập trung", "Chọn app bị chặn, chạm tên app để đặt giới hạn phút")
+        lc.addView(btn("Tick hết app giải trí để chặn") {
             for (pk in Ent.set(this)) Store.setFocusApp(this, pk, true)
+            folds["Chặn app khi tập trung"] = true
             buildFocus()
         })
-        tc.addView(tv("Chỉ chặn các app được tick bên dưới. Khi bị chặn: đếm ngược ${MonitorService.fmtSec(Store.waitSec(this))}, mở ${MonitorService.fmtSec(Store.openSec(this))}, rồi khoá lại.", 12f, false, mut))
-        ll.addView(tc)
-        updateFocusLabel()
+        lc.addView(tv("Chỉ chặn các app được tick bên dưới. Chạm vào tên app để đặt giới hạn phút mỗi ngày.", 12f, false, mut))
+        for (a in apps) lc.addView(appRow(a, "", true))
+
+        val ec = foldCard(ll, "App giải trí & hẹn giờ", "Quỹ thời gian chung cho trò chơi và giải trí")
+        ec.addView(tv("Quỹ thời gian chung mỗi ngày cho các app trò chơi và giải trí. Dùng hết quỹ là các app này bị chặn.", 12f, false, mut))
+        val elim = Store.entLimit(this)
+        val el = tv("", 14f)
+        el.setPadding(0, dp(8), 0, dp(4))
+        ec.addView(el)
+        val ebar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        ebar.max = 100
+        ebar.progressTintList = ColorStateList.valueOf(orange)
+        ec.addView(ebar, LinearLayout.LayoutParams(-1, dp(10)))
+        if (elim <= 0) {
+            el.text = "Chưa đặt giới hạn · ${Ent.set(this).size} app đang tính là giải trí"
+        } else if (!Usage.hasAccess(this)) {
+            el.text = "Cần cấp quyền xem thời gian dùng ở tab Thời gian."
+        } else {
+            el.text = "Đang tính..."
+            Thread {
+                val now = System.currentTimeMillis()
+                val set = Ent.set(this)
+                var tot = 0L
+                for (s in Usage.sessions(this, T.dayStart(now), now)) if (set.contains(s.pkg)) tot += s.end - s.start
+                runOnUiThread {
+                    el.text = "Hôm nay: ${T.fmt(tot)} / ${elim}p · ${set.size} app"
+                    ebar.progress = Math.min(100L, tot / 60000L * 100L / elim).toInt()
+                }
+            }.start()
+        }
+        ec.addView(btn(if (elim > 0) "Giới hạn: $elim phút mỗi ngày" else "Đặt giới hạn mỗi ngày") { editEnt() })
+        ec.addView(btn("Chọn app giải trí") { pickEnt() })
+
+
+
+        val bc = foldCard(ll, "Giờ đi ngủ")
+        val bsw = Switch(this)
+        bsw.text = "Giờ đi ngủ"
+        bsw.textSize = 16f
+        bsw.isChecked = Store.bedOn(this)
+        bsw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("bed_on", v).apply() }
+        bc.addView(bsw)
+        bc.addView(tv("Trong khoảng này các app giải trí bị khoá theo chu kỳ đếm ngược như bình thường, để bạn buông điện thoại đi ngủ.", 12f, false, mut))
+        bc.addView(btn("Bắt đầu: ${T.mm(Store.bedStart(this))}") {
+            val s0 = Store.bedStart(this)
+            TimePickerDialog(this, { _, hh, mm -> Store.p(this).edit().putInt("bed_s", hh * 60 + mm).apply(); buildFocus() }, s0 / 60, s0 % 60, true).show()
+        })
+        bc.addView(btn("Kết thúc: ${T.mm(Store.bedEnd(this))}") {
+            val e0 = Store.bedEnd(this)
+            TimePickerDialog(this, { _, hh, mm -> Store.p(this).edit().putInt("bed_e", hh * 60 + mm).apply(); buildFocus() }, e0 / 60, e0 % 60, true).show()
+        })
+
+
+        val gc = foldCard(ll, "Mục tiêu mỗi ngày")
+        gc.addView(tv("Đặt tổng số phút tối đa dùng điện thoại mỗi ngày. Vượt thì Tau báo, đạt liên tiếp nhiều ngày thì có chuỗi ở tab Thời gian.", 12f, false, mut))
+        val gm = Store.goalMin(this)
+        gc.addView(btn(if (gm > 0) "Mục tiêu: $gm phút" else "Đặt mục tiêu") {
+            askNum("Mục tiêu (phút mỗi ngày), 0 = tắt", "Số phút", gm, 0, 1440) { Store.p(this).edit().putInt("goal_min", it).apply(); buildFocus() }
+        })
+
 
         val hf = foldCard(ll, "Lịch sử và thống kê")
         run {
@@ -2277,66 +2502,6 @@ class MainActivity : Activity() {
             for (l in lines) hf.addView(tv(l, 12f, false, mut))
         }
 
-        val bc = foldCard(ll, "Giờ đi ngủ")
-        val bsw = Switch(this)
-        bsw.text = "Giờ đi ngủ"
-        bsw.textSize = 16f
-        bsw.isChecked = Store.bedOn(this)
-        bsw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("bed_on", v).apply() }
-        bc.addView(bsw)
-        bc.addView(tv("Trong khoảng này các app giải trí bị khoá theo chu kỳ đếm ngược như bình thường, để bạn buông điện thoại đi ngủ.", 12f, false, mut))
-        bc.addView(btn("Bắt đầu: ${T.mm(Store.bedStart(this))}") {
-            val s0 = Store.bedStart(this)
-            TimePickerDialog(this, { _, hh, mm -> Store.p(this).edit().putInt("bed_s", hh * 60 + mm).apply(); buildFocus() }, s0 / 60, s0 % 60, true).show()
-        })
-        bc.addView(btn("Kết thúc: ${T.mm(Store.bedEnd(this))}") {
-            val e0 = Store.bedEnd(this)
-            TimePickerDialog(this, { _, hh, mm -> Store.p(this).edit().putInt("bed_e", hh * 60 + mm).apply(); buildFocus() }, e0 / 60, e0 % 60, true).show()
-        })
-
-        val gc = foldCard(ll, "Mục tiêu mỗi ngày")
-        gc.addView(tv("Đặt tổng số phút tối đa dùng điện thoại mỗi ngày. Vượt thì Tau báo, đạt liên tiếp nhiều ngày thì có chuỗi ở tab Thời gian.", 12f, false, mut))
-        val gm = Store.goalMin(this)
-        gc.addView(btn(if (gm > 0) "Mục tiêu: $gm phút" else "Đặt mục tiêu") {
-            askNum("Mục tiêu (phút mỗi ngày), 0 = tắt", "Số phút", gm, 0, 1440) { Store.p(this).edit().putInt("goal_min", it).apply(); buildFocus() }
-        })
-
-        val ec = foldCard(ll, "Hẹn giờ giải trí")
-        ec.addView(tv("Quỹ thời gian chung mỗi ngày cho các app trò chơi và giải trí. Dùng hết quỹ là các app này bị chặn.", 12f, false, mut))
-        val elim = Store.entLimit(this)
-        val el = tv("", 14f)
-        el.setPadding(0, dp(8), 0, dp(4))
-        ec.addView(el)
-        val ebar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
-        ebar.max = 100
-        ebar.progressTintList = ColorStateList.valueOf(orange)
-        ec.addView(ebar, LinearLayout.LayoutParams(-1, dp(10)))
-        if (elim <= 0) {
-            el.text = "Chưa đặt giới hạn · ${Ent.set(this).size} app đang tính là giải trí"
-        } else if (!Usage.hasAccess(this)) {
-            el.text = "Cần cấp quyền xem thời gian dùng ở tab Thời gian."
-        } else {
-            el.text = "Đang tính..."
-            Thread {
-                val now = System.currentTimeMillis()
-                val set = Ent.set(this)
-                var tot = 0L
-                for (s in Usage.sessions(this, T.dayStart(now), now)) if (set.contains(s.pkg)) tot += s.end - s.start
-                runOnUiThread {
-                    el.text = "Hôm nay: ${T.fmt(tot)} / ${elim}p · ${set.size} app"
-                    ebar.progress = Math.min(100L, tot / 60000L * 100L / elim).toInt()
-                }
-            }.start()
-        }
-        ec.addView(btn(if (elim > 0) "Giới hạn: $elim phút mỗi ngày" else "Đặt giới hạn mỗi ngày") { editEnt() })
-        ec.addView(btn("Chọn app giải trí") { pickEnt() })
-
-
-        val lc = card()
-        lc.addView(tv("App bị chặn khi tập trung", 16f, true))
-        lc.addView(tv("Tick để chặn. Chạm vào tên app để đặt giới hạn phút mỗi ngày.", 12f, false, mut))
-        for (a in apps) lc.addView(appRow(a, "", true))
-        ll.addView(lc)
     }
 
     private fun profCard(ll: LinearLayout) {
