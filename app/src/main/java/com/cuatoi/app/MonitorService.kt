@@ -561,6 +561,8 @@ class MonitorService : Service() {
     private var listenAt = 0L
     private var listenPauseAt = 0L
 
+    fun stickerPlace() { stickers?.place() }
+
     private fun nightKey(now: Long): Long = T.dayStart(now - 6 * 3600000L)
 
     private fun listenUsed(now: Long): Long {

@@ -181,7 +181,8 @@ class StickerOverlay(private val ctx: Context) {
         iv.scaleX = 0.2f; iv.scaleY = 0.2f; iv.alpha = 0f
         val dm = ctx.resources.displayMetrics
         val p = lp(size, size, false)
-        p.x = (dm.widthPixels - size) / 2; p.y = (dm.heightPixels - size) / 2
+        p.x = pr().getInt("st_ex", (dm.widthPixels - size) / 2).coerceIn(0, Math.max(0, dm.widthPixels - size))
+        p.y = pr().getInt("st_ey", (dm.heightPixels - size) / 2).coerceIn(0, Math.max(0, dm.heightPixels - size))
         try { wm.addView(iv, p) } catch (_: Throwable) { return }
         emote = iv
         iv.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()
@@ -193,7 +194,57 @@ class StickerOverlay(private val ctx: Context) {
         }, pr().getInt("st_secs", 4) * 1000L)
     }
 
+    private var placeViews: List<View> = emptyList()
+
+    /** Chế độ chỉnh vị trí: kéo nhãn dán mẫu tới chỗ muốn nhãn dán hiện ra, rồi bấm Xong. */
+    fun place() {
+        endPlace()
+        val dm = ctx.resources.displayMetrics
+        val size = dp(pr().getInt("st_big", 170))
+        val sl = slots()
+        val iv = ImageView(ctx)
+        val bm = sl.firstOrNull { it.isNotEmpty() }?.let { thumb(it, 1) }
+        if (bm != null) iv.setImageBitmap(bm) else iv.setBackgroundColor(Color.parseColor("#55E96824"))
+        val frame = GradientDrawable(); frame.setStroke(dp(2), Color.parseColor("#E96824")); frame.cornerRadius = dp(12).toFloat()
+        iv.foreground = frame
+        val p = lp(size, size, true)
+        p.x = pr().getInt("st_ex", (dm.widthPixels - size) / 2).coerceIn(0, Math.max(0, dm.widthPixels - size))
+        p.y = pr().getInt("st_ey", (dm.heightPixels - size) / 2).coerceIn(0, Math.max(0, dm.heightPixels - size))
+        var dx = 0f; var dy = 0f; var sx = 0; var sy = 0
+        iv.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { dx = e.rawX; dy = e.rawY; sx = p.x; sy = p.y }
+                MotionEvent.ACTION_MOVE -> {
+                    p.x = (sx + (e.rawX - dx)).toInt().coerceIn(0, Math.max(0, dm.widthPixels - size))
+                    p.y = (sy + (e.rawY - dy)).toInt().coerceIn(0, Math.max(0, dm.heightPixels - size))
+                    try { wm.updateViewLayout(v, p) } catch (_: Throwable) {}
+                }
+            }
+            true
+        }
+        val ok = TextView(ctx)
+        ok.text = "Xong · lưu vị trí"; ok.setTextColor(Color.WHITE); ok.textSize = 15f; ok.gravity = Gravity.CENTER
+        ok.setPadding(dp(22), dp(12), dp(22), dp(12))
+        val bg = GradientDrawable(); bg.setColor(Color.parseColor("#E96824")); bg.cornerRadius = dp(24).toFloat()
+        ok.background = bg
+        val op = lp(-2, -2, true)
+        op.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        op.y = dp(80)
+        ok.setOnClickListener {
+            pr().edit().putInt("st_ex", p.x).putInt("st_ey", p.y).apply()
+            endPlace()
+            Toast.makeText(ctx, "Đã lưu vị trí nhãn dán.", Toast.LENGTH_SHORT).show()
+        }
+        try { wm.addView(iv, p); wm.addView(ok, op); placeViews = listOf(iv, ok) } catch (t: Throwable) { endPlace() }
+    }
+
+    private fun endPlace() {
+        for (v in placeViews) try { wm.removeView(v) } catch (_: Throwable) {}
+        placeViews = emptyList()
+    }
+
     fun hide() {
+        endPlace()
         closeBar()
         emote?.let { try { wm.removeView(it) } catch (_: Throwable) {} }; emote = null
         fab?.let { try { wm.removeView(it) } catch (_: Throwable) {} }; fab = null; fabLp = null

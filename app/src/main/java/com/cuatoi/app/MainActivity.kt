@@ -1430,6 +1430,18 @@ class MainActivity : Activity() {
         hb.addView(btn("Cỡ nhãn dán khi hiện: ${Store.p(this).getInt("st_big", 170)}") {
             askSec("Cỡ nhãn dán khi hiện (80 đến 320)", Store.p(this).getInt("st_big", 170), 80, 320) { Store.p(this).edit().putInt("st_big", it).apply(); buildStickers() }
         })
+        hb.addView(btn("Chỉnh vị trí nhãn dán hiện ra") {
+            if (!Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, "Cần cấp quyền hiển thị trên app khác trước.", Toast.LENGTH_LONG).show()
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            } else if (MonitorService.inst == null) {
+                MonitorService.start(this)
+                Toast.makeText(this, "Đang khởi động dịch vụ, bấm lại sau vài giây.", Toast.LENGTH_SHORT).show()
+            } else {
+                MonitorService.inst?.stickerPlace()
+                moveTaskToBack(true)
+            }
+        })
         hb.addView(btn("Thử ngay ô 1") {
             val f1 = stSlots()[0]
             if (f1.isEmpty()) Toast.makeText(this, "Ô 1 đang trống.", Toast.LENGTH_SHORT).show() else showEmote(f1)
