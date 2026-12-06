@@ -63,6 +63,7 @@ function pill(text) {
     pillWin.webContents.once('did-finish-load', () => { pillWin && pillWin.webContents.send('pill', text); pillWin && pillWin.showInactive(); });
     return;
   }
+  try { const w = Math.min(560, Math.max(160, Math.round(text.length * 8.4 + 52))); const b0 = pillWin.getBounds(); if (Math.abs(b0.width - w) > 4) pillWin.setBounds({ x: b0.x, y: b0.y, width: w, height: 46 }); } catch (e) {}
   pillWin.webContents.send('pill', text);
   if (!pillWin.isVisible()) pillWin.showInactive();
 }

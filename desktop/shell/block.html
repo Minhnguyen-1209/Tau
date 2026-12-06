@@ -1,6 +1,6 @@
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Tau</title><style>
 body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#FAF5F0;color:#1F2937;font:16px "Segoe UI",system-ui,sans-serif;text-align:center}
-.b{max-width:560px;padding:24px}h1{color:#C2410C;font-size:34px;margin:0 0 8px}.big{font-size:110px;font-weight:700;color:#C2410C;margin:6px 0;line-height:1.1}
+.b{max-width:min(560px,92vw);padding:24px;word-break:break-word}h1{color:#C2410C;font-size:34px;margin:0 0 8px}.big{font-size:clamp(48px,14vw,110px);font-weight:700;color:#C2410C;margin:6px 0;line-height:1.1}
 button{border:0;border-radius:12px;padding:14px 22px;margin:8px;font:inherit;font-weight:600;cursor:pointer;background:#F3EDE6;color:#1F2937}small{color:#6B7280}
 </style></head><body><div class="b"><h1 id="h"></h1><div id="d"></div><div class="big" id="c"></div>
 <div id="o" style="color:#6B7280"></div><div><button id="l">Thôi, về màn hình chính</button></div>
@@ -11,7 +11,8 @@ function nm(s){return s.charAt(0).toUpperCase()+s.slice(1)}
 document.getElementById('h').textContent=why=='always'?nm(p)+' đang bị chặn':'Hết giờ cho '+nm(p);
 document.getElementById('d').textContent=(why=='always'?'Bạn đã đặt chặn chương trình này.':'Hôm nay bạn đã dùng '+Math.round(used/60)+' phút (giới hạn '+min+' phút).')+' Chờ hết đếm ngược để mở lại.';
 document.getElementById('o').textContent='Hôm nay đã mở thêm '+n+' lần. Sau đếm ngược bạn được dùng '+op+' giây rồi app lại bị khoá.';
-var c=document.getElementById('c');c.textContent=left;
-var t=setInterval(function(){left--;c.textContent=Math.max(left,0);if(left<=0){clearInterval(t);T.blockDone(p)}},1000);
+function fm(n){n=Math.max(n,0);if(n<60)return String(n);var h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}
+var c=document.getElementById('c');c.textContent=fm(left);
+var t=setInterval(function(){left--;c.textContent=fm(left);if(left<=0){clearInterval(t);T.blockDone(p)}},1000);
 document.getElementById('l').onclick=function(){clearInterval(t);T.blockLeave(p)};
 </script></body></html>
