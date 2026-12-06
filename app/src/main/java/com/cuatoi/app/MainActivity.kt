@@ -2603,18 +2603,46 @@ class MainActivity : Activity() {
             val wait = pr.getInt("stop_wait", 30)
             val req = pr.getLong("stop_req", 0L)
             val el = if (req > 0) (System.currentTimeMillis() - req) / 1000 else -1L
-            if (wait > 0 && (el < 0 || el > wait + 120)) {
-                pr.edit().putLong("stop_req", System.currentTimeMillis()).apply()
-                Toast.makeText(this, "Hãy chờ $wait giây rồi bấm Dừng lần nữa để tắt", Toast.LENGTH_LONG).show()
-            } else if (el < wait) {
-                Toast.makeText(this, "Còn ${wait - el} giây nữa mới dừng được. Hít thở và quay lại việc đang làm nhé", Toast.LENGTH_SHORT).show()
-            } else {
-                pr.edit().putLong("stop_req", 0L).apply()
-                Store.focusFinish(this, System.currentTimeMillis())
-                Store.setFocusEnd(this, 0L)
-            }
+            stopFocusDialog(wait)
             updateFocusLabel()
         }
+    }
+
+    /** Hộp thoại đếm ngược: chờ đủ N giây mới bấm được nút tắt tập trung. */
+    private fun stopFocusDialog(wait: Int) {
+        val t0 = System.currentTimeMillis()
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Tắt chế độ tập trung?")
+            .setMessage("Hãy chờ $wait giây. Hít thở và nghĩ xem có thật sự cần dừng không.")
+            .setPositiveButton("Tắt tập trung", null)
+            .setNegativeButton("Tiếp tục tập trung", null)
+            .create()
+        dlg.setCanceledOnTouchOutside(false)
+        dlg.show()
+        val pos = dlg.getButton(AlertDialog.BUTTON_POSITIVE)
+        pos.isEnabled = wait <= 0
+        pos.setOnClickListener {
+            Store.focusFinish(this, System.currentTimeMillis())
+            Store.setFocusEnd(this, 0L)
+            dlg.dismiss()
+            updateFocusLabel()
+            buildFocus()
+        }
+        val r = object : Runnable {
+            override fun run() {
+                if (!dlg.isShowing) return
+                val left = wait - (System.currentTimeMillis() - t0) / 1000
+                if (left > 0) {
+                    pos.text = "Chờ ${left}s"
+                    h.postDelayed(this, 250)
+                } else {
+                    pos.text = "Tắt tập trung"
+                    pos.isEnabled = true
+                    dlg.setMessage("Đã đủ thời gian chờ.")
+                }
+            }
+        }
+        if (wait > 0) h.post(r)
     }
 
     private fun startFocus(minutes: Int) {

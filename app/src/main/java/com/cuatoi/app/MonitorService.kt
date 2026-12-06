@@ -981,6 +981,59 @@ class MonitorService : Service() {
         val lp = LinearLayout.LayoutParams(-2, -2)
         lp.topMargin = px(28)
         col.addView(b, lp)
+
+        if (reason == 2) {
+            val sb = Button(this)
+            sb.isAllCaps = false
+            sb.setTextColor(Color.WHITE)
+            val sg = GradientDrawable()
+            sg.setColor(Color.parseColor("#33FFFFFF"))
+            sg.setStroke(px(1), Color.WHITE)
+            sg.cornerRadius = px(24).toFloat()
+            sb.background = sg
+            sb.text = "Tắt chế độ tập trung"
+            val note = text("", 13f, false, 0.9f)
+            note.setPadding(0, px(8), 0, 0)
+            var started = 0L
+            var ready = false
+            val wait = Store.p(this).getInt("stop_wait", 30)
+            val tickR = object : Runnable {
+                override fun run() {
+                    if (!sb.isAttachedToWindow) return
+                    val left = wait - (System.currentTimeMillis() - started) / 1000
+                    if (left > 0) {
+                        sb.text = "Chờ ${left} giây để tắt…"
+                        h.postDelayed(this, 250)
+                    } else {
+                        ready = true
+                        sb.text = "Bấm lần nữa để tắt tập trung"
+                        note.text = "Đã đủ thời gian chờ. Bạn chắc chắn muốn dừng?"
+                    }
+                }
+            }
+            sb.setOnClickListener {
+                val now = System.currentTimeMillis()
+                if (Store.focusEnd(this) <= now) { goHome(); return@setOnClickListener }
+                if (Store.p(this).getBoolean("strict", false)) {
+                    val m = (Store.focusEnd(this) - now) / 60000 + 1
+                    note.text = "Đang ở chế độ nghiêm ngặt nên chưa tắt được. Còn khoảng $m phút."
+                } else if (ready) {
+                    Store.focusFinish(this, now)
+                    Store.setFocusEnd(this, 0L)
+                    BlockActivity.inst?.finish()
+                    removeOverlayOnly()
+                } else if (started == 0L) {
+                    started = now
+                    note.text = "Hít thở một chút. Hết giờ chờ bạn mới tắt được."
+                    sb.isEnabled = true
+                    h.post(tickR)
+                }
+            }
+            val lp2 = LinearLayout.LayoutParams(-2, -2)
+            lp2.topMargin = px(14)
+            col.addView(sb, lp2)
+            col.addView(note)
+        }
         return root
     }
 
