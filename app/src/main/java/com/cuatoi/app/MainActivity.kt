@@ -2866,6 +2866,26 @@ class MainActivity : Activity() {
             TimePickerDialog(this, { _, hh, mm -> Store.p(this).edit().putInt("bed_e", hh * 60 + mm).apply(); buildFocus() }, e0 / 60, e0 % 60, true).show()
         })
 
+        val lsw = Switch(this)
+        lsw.text = "Cho nghe YouTube khi đến giờ ngủ"
+        lsw.textSize = 15f
+        lsw.isChecked = Store.p(this).getBoolean("listen_on", false)
+        lsw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("listen_on", v).apply() }
+        bc.addView(lsw)
+        bc.addView(tv("YouTube không bị khoá lúc giờ ngủ, kể cả khi tắt màn hình để nghe. Thời gian nghe vẫn được tính, hết mức tối đa thì Tau dừng nhạc và khoá lại.", 12f, false, mut))
+        bc.addView(btn("Nghe tối đa: ${Store.p(this).getInt("listen_max", 45)} phút mỗi đêm") {
+            askSec("Số phút nghe tối đa mỗi đêm", Store.p(this).getInt("listen_max", 45), 5, 240) { Store.p(this).edit().putInt("listen_max", it).apply(); buildFocus() }
+        })
+        val nsw = Switch(this)
+        nsw.text = "Chặn YouTube Shorts"
+        nsw.textSize = 15f
+        nsw.isChecked = Store.p(this).getBoolean("yt_noshorts", false)
+        nsw.setOnCheckedChangeListener { _, v ->
+            Store.p(this).edit().putBoolean("yt_noshorts", v).apply()
+            if (v && AccessService.inst == null) Toast.makeText(this, "Cần bật Tau trong Cài đặt → Hỗ trợ tiếp cận để chặn Shorts", Toast.LENGTH_LONG).show()
+        }
+        bc.addView(nsw)
+        bc.addView(tv("Khi mở Shorts, Tau tự quay lại. Cần bật dịch vụ trợ năng của Tau; nếu đã bật từ trước, hãy tắt rồi bật lại một lần để cấp quyền mới. Tau chỉ tìm khung giao diện Shorts, không đọc nội dung bạn xem.", 12f, false, mut))
 
         val gc = foldCard(ll, "Mục tiêu mỗi ngày")
         gc.addView(tv("Đặt tổng số phút tối đa dùng điện thoại mỗi ngày. Vượt thì Tau báo, đạt liên tiếp nhiều ngày thì có chuỗi ở tab Thời gian.", 12f, false, mut))

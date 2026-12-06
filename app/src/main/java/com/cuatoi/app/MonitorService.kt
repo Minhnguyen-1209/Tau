@@ -487,7 +487,7 @@ class MonitorService : Service() {
     /** 0 = không hạn chế, 1 = hết thời gian giới hạn, 2 = đang tập trung. */
     private fun reasonFor(pkg: String, now: Long): Int {
         if (now < Store.focusEnd(this) && Store.focusApps(this).contains(pkg)) return 2
-        if (Store.bedActive(this, now) && Ent.set(this).contains(pkg)) return 3
+        if (Store.bedActive(this, now) && Ent.set(this).contains(pkg) && !listenAllowed(pkg, now)) return 3
         if (Store.inWin(this, pkg, now)) return 4
         if (!Usage.hasAccess(this)) return 0
         // Số liệu nền chỉ tính một lần khi vào app. Sau đó cộng dồn đúng thời gian app thật sự ở trên màn hình,
@@ -555,6 +555,45 @@ class MonitorService : Service() {
         return licV
     }
 
+    /* ---------- Chế độ nghe trước khi ngủ (YouTube) ---------- */
+    private val ytSet = setOf("com.google.android.youtube", "com.google.android.apps.youtube.music")
+    private var listenFg = false
+    private var listenAt = 0L
+    private var listenPauseAt = 0L
+
+    private fun nightKey(now: Long): Long = T.dayStart(now - 6 * 3600000L)
+
+    private fun listenUsed(now: Long): Long {
+        val pr = Store.p(this)
+        return if (pr.getLong("listen_night", 0L) == nightKey(now)) pr.getLong("listen_used", 0L) else 0L
+    }
+
+    private fun listenMaxMs(): Long = Store.p(this).getInt("listen_max", 45) * 60000L
+
+    private fun listenAllowed(pkg: String, now: Long): Boolean =
+        Store.p(this).getBoolean("listen_on", false) && pkg in ytSet && listenUsed(now) < listenMaxMs()
+
+    private fun listenTick(now: Long) {
+        val pr = Store.p(this)
+        val dt = if (listenAt > 0L) Math.min(now - listenAt, 5000L) else 0L
+        listenAt = now
+        if (!pr.getBoolean("listen_on", false) || !Store.bedActive(this, now)) { listenFg = false; return }
+        if (screenOn()) listenFg = current in ytSet
+        if (!listenFg) return
+        val used = listenUsed(now) + dt
+        pr.edit().putLong("listen_night", nightKey(now)).putLong("listen_used", used).apply()
+        if (used >= listenMaxMs() && !screenOn() && now - listenPauseAt > 10000L) {
+            listenPauseAt = now
+            try {
+                val a = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                a.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE))
+                a.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE))
+                Notif.show(this, 91, "Hết giờ nghe", "Đã dừng YouTube. Chúc bạn ngủ ngon.")
+                Store.dbg(this, "nghe trước ngủ: hết giờ, đã gửi lệnh dừng")
+            } catch (_: Throwable) {}
+        }
+    }
+
     private fun tick() {
         val now = System.currentTimeMillis()
         if (lastTickAt > 0L && now - lastTickAt > 2500L) Store.dbg(this, "vòng lặp bị đứng ${(now - lastTickAt) / 1000.0}s")
@@ -588,6 +627,7 @@ class MonitorService : Service() {
                 hidePillNow()
             }
         }
+        safe("listen") { listenTick(now) }
         safe("checkGoal") { checkGoal(now) }
         safe("housekeeping") { housekeeping(now) }
         val dt = (System.nanoTime() - t0) / 1000000L
