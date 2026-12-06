@@ -109,7 +109,13 @@ function serve() {
       const ok = f.startsWith(path.join(root, 'shell') + path.sep) || f.startsWith(path.join(root, 'pages') + path.sep);
       if (!ok) return new Response('forbidden', { status: 403 });
       const buf = await fs.promises.readFile(f);
-      return new Response(buf, { headers: { 'content-type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream' } });
+      const ext = path.extname(f).toLowerCase();
+      let body = buf;
+      if (ext === '.html') {
+        // Phòng khi bảng kiểu mặc định của trình duyệt không áp dụng: không bao giờ hiện chữ của style/script ra màn hình
+        body = Buffer.from(buf.toString('utf8').replace(/<head>/i, '<head><style>head,title,style,script,meta,link,template{display:none!important}</style>'), 'utf8');
+      }
+      return new Response(body, { headers: { 'content-type': MIME[ext] || 'application/octet-stream', 'x-content-type-options': 'nosniff' } });
     } catch (e) {
       log('serve error', req.url, e);
       return new Response('not found', { status: 404 });

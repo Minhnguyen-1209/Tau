@@ -2610,7 +2610,8 @@ class MainActivity : Activity() {
         if (Store.focusEnd(this) <= System.currentTimeMillis()) {
             updateFocusLabel()
         } else if (pr.getBoolean("strict", false)) {
-            Toast.makeText(this, "Đang ở chế độ nghiêm ngặt: phải chờ hết giờ mới dừng được", Toast.LENGTH_LONG).show()
+            stopFocusDialog(pr.getInt("strict_wait", 180), true)
+            updateFocusLabel()
         } else {
             val wait = pr.getInt("stop_wait", 30)
             val req = pr.getLong("stop_req", 0L)
@@ -2621,11 +2622,11 @@ class MainActivity : Activity() {
     }
 
     /** Hộp thoại đếm ngược: chờ đủ N giây mới bấm được nút tắt tập trung. */
-    private fun stopFocusDialog(wait: Int) {
+    private fun stopFocusDialog(wait: Int, strict: Boolean = false) {
         val t0 = System.currentTimeMillis()
         val dlg = AlertDialog.Builder(this)
             .setTitle("Tắt chế độ tập trung?")
-            .setMessage("Hãy chờ $wait giây. Hít thở và nghĩ xem có thật sự cần dừng không.")
+            .setMessage(if (strict) "Đang ở chế độ nghiêm ngặt nên phải chờ lâu hơn: $wait giây. Hít thở và nghĩ xem có thật sự cần dừng không." else "Hãy chờ $wait giây. Hít thở và nghĩ xem có thật sự cần dừng không.")
             .setPositiveButton("Tắt tập trung", null)
             .setNegativeButton("Tiếp tục tập trung", null)
             .create()
@@ -2809,10 +2810,13 @@ class MainActivity : Activity() {
         ssw.setOnCheckedChangeListener { _, v ->
             if (!v && Store.focusEnd(this) > System.currentTimeMillis() && Store.p(this).getBoolean("strict", false)) {
                 ssw.isChecked = true
-                Toast.makeText(this, "Đang tập trung nên không tắt được chế độ nghiêm ngặt", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Đang tập trung: hãy bấm Dừng phiên và chờ đếm ngược để thoát", Toast.LENGTH_LONG).show()
             } else Store.p(this).edit().putBoolean("strict", v).apply()
         }
         pc.addView(ssw)
+        pc.addView(btn("Chờ khi tắt lúc nghiêm ngặt: ${Store.p(this).getInt("strict_wait", 180)} giây") {
+            askSec("Số giây chờ để tắt khi nghiêm ngặt (tối thiểu 60)", Store.p(this).getInt("strict_wait", 180), 60, 1800) { Store.p(this).edit().putInt("strict_wait", it).apply(); buildFocus() }
+        })
         pc.addView(tv("Khi bị chặn: đếm ngược ${MonitorService.fmtSec(Store.waitSec(this))}, mở ${MonitorService.fmtSec(Store.openSec(this))}, rồi khoá lại.", 12f, false, mut))
         ll.addView(pc)
 

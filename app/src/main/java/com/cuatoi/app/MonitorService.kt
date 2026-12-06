@@ -1038,7 +1038,8 @@ class MonitorService : Service() {
             note.setPadding(0, px(8), 0, 0)
             var started = 0L
             var ready = false
-            val wait = Store.p(this).getInt("stop_wait", 30)
+            val strictOn = Store.p(this).getBoolean("strict", false)
+            val wait = if (strictOn) Store.p(this).getInt("strict_wait", 180) else Store.p(this).getInt("stop_wait", 30)
             val tickR = object : Runnable {
                 override fun run() {
                     if (!sb.isAttachedToWindow) return
@@ -1056,17 +1057,14 @@ class MonitorService : Service() {
             sb.setOnClickListener {
                 val now = System.currentTimeMillis()
                 if (Store.focusEnd(this) <= now) { goHome(); return@setOnClickListener }
-                if (Store.p(this).getBoolean("strict", false)) {
-                    val m = (Store.focusEnd(this) - now) / 60000 + 1
-                    note.text = "Đang ở chế độ nghiêm ngặt nên chưa tắt được. Còn khoảng $m phút."
-                } else if (ready) {
+                if (ready) {
                     Store.focusFinish(this, now)
                     Store.setFocusEnd(this, 0L)
                     BlockActivity.inst?.finish()
                     removeOverlayOnly()
                 } else if (started == 0L) {
                     started = now
-                    note.text = "Hít thở một chút. Hết giờ chờ bạn mới tắt được."
+                    note.text = if (strictOn) "Chế độ nghiêm ngặt nên chờ lâu hơn. Hít thở một chút." else "Hít thở một chút. Hết giờ chờ bạn mới tắt được."
                     sb.isEnabled = true
                     h.post(tickR)
                 }
