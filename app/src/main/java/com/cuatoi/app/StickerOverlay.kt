@@ -112,7 +112,9 @@ class StickerOverlay(private val ctx: Context) {
                     } else if (moved) {
                         pr().edit().putInt("st_x", p.x).putInt("st_y", p.y).apply()
                     } else if (e.actionMasked == MotionEvent.ACTION_UP) {
-                        Toast.makeText(ctx, "Kéo để đổi chỗ. Giữ rồi lướt lên để chọn nhãn dán.", Toast.LENGTH_SHORT).show()
+                        val all = slots().filter { it.isNotEmpty() }
+                        if (all.isEmpty()) Toast.makeText(ctx, "Chưa có nhãn dán nào trong 5 ô. Thêm trong Cuộc sống → Nhãn dán.", Toast.LENGTH_LONG).show()
+                        else showEmote(all.random())
                     }
                 }
             }
@@ -173,6 +175,21 @@ class StickerOverlay(private val ctx: Context) {
         }
     }
 
+    private var emoteHide: Runnable? = null
+
+    private fun scheduleHide(iv: ImageView) {
+        emoteHide?.let { h.removeCallbacks(it) }
+        val r = Runnable {
+            iv.animate().alpha(0f).scaleX(0.7f).scaleY(0.7f).setDuration(350).withEndAction {
+                try { wm.removeView(iv) } catch (_: Throwable) {}
+                if (emote === iv) emote = null
+            }.start()
+        }
+        emoteHide = r
+        h.postDelayed(r, pr().getInt("st_secs", 4) * 1000L)
+    }
+
+    /** Nhãn dán hiện ra: kéo thẳng nó tới chỗ muốn, vị trí được nhớ cho lần sau. */
     fun showEmote(f: String) {
         val bm = thumb(f, 1) ?: return
         emote?.let { try { wm.removeView(it) } catch (_: Throwable) {} }
@@ -180,18 +197,32 @@ class StickerOverlay(private val ctx: Context) {
         val iv = ImageView(ctx); iv.setImageBitmap(bm)
         iv.scaleX = 0.2f; iv.scaleY = 0.2f; iv.alpha = 0f
         val dm = ctx.resources.displayMetrics
-        val p = lp(size, size, false)
+        val p = lp(size, size, true)
         p.x = pr().getInt("st_ex", (dm.widthPixels - size) / 2).coerceIn(0, Math.max(0, dm.widthPixels - size))
         p.y = pr().getInt("st_ey", (dm.heightPixels - size) / 2).coerceIn(0, Math.max(0, dm.heightPixels - size))
+        var dx = 0f; var dy = 0f; var sx = 0; var sy = 0
+        iv.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dx = e.rawX; dy = e.rawY; sx = p.x; sy = p.y
+                    emoteHide?.let { h.removeCallbacks(it) }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    p.x = (sx + (e.rawX - dx)).toInt().coerceIn(0, Math.max(0, dm.widthPixels - size))
+                    p.y = (sy + (e.rawY - dy)).toInt().coerceIn(0, Math.max(0, dm.heightPixels - size))
+                    try { wm.updateViewLayout(v, p) } catch (_: Throwable) {}
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    pr().edit().putInt("st_ex", p.x).putInt("st_ey", p.y).apply()
+                    scheduleHide(iv)
+                }
+            }
+            true
+        }
         try { wm.addView(iv, p) } catch (_: Throwable) { return }
         emote = iv
         iv.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()
-        h.postDelayed({
-            iv.animate().alpha(0f).scaleX(0.7f).scaleY(0.7f).setDuration(350).withEndAction {
-                try { wm.removeView(iv) } catch (_: Throwable) {}
-                if (emote === iv) emote = null
-            }.start()
-        }, pr().getInt("st_secs", 4) * 1000L)
+        scheduleHide(iv)
     }
 
     private var placeViews: List<View> = emptyList()

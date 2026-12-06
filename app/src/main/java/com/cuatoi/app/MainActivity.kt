@@ -1430,18 +1430,7 @@ class MainActivity : Activity() {
         hb.addView(btn("Cỡ nhãn dán khi hiện: ${Store.p(this).getInt("st_big", 170)}") {
             askSec("Cỡ nhãn dán khi hiện (80 đến 320)", Store.p(this).getInt("st_big", 170), 80, 320) { Store.p(this).edit().putInt("st_big", it).apply(); buildStickers() }
         })
-        hb.addView(btn("Chỉnh vị trí nhãn dán hiện ra") {
-            if (!Settings.canDrawOverlays(this)) {
-                Toast.makeText(this, "Cần cấp quyền hiển thị trên app khác trước.", Toast.LENGTH_LONG).show()
-                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            } else if (MonitorService.inst == null) {
-                MonitorService.start(this)
-                Toast.makeText(this, "Đang khởi động dịch vụ, bấm lại sau vài giây.", Toast.LENGTH_SHORT).show()
-            } else {
-                MonitorService.inst?.stickerPlace()
-                moveTaskToBack(true)
-            }
-        })
+        hb.addView(tv("Muốn đổi chỗ nhãn dán: khi nó đang hiện ra, kéo thẳng nhãn dán tới chỗ mới, vị trí sẽ được nhớ. Chạm nhanh nút ✿ để hiện nhãn dán ngẫu nhiên, giữ rồi lướt lên để chọn 1 trong 5.", 12f, false, mut))
         hb.addView(btn("Thử ngay ô 1") {
             val f1 = stSlots()[0]
             if (f1.isEmpty()) Toast.makeText(this, "Ô 1 đang trống.", Toast.LENGTH_SHORT).show() else showEmote(f1)
@@ -2742,9 +2731,9 @@ class MainActivity : Activity() {
             val row = LinearLayout(this)
             row.gravity = Gravity.CENTER
             for (m in intArrayOf(15, 25, 45, 60)) {
-                row.addView(seg("${m}p", fcMin == m) { fcMin = m; buildFocus() }, LinearLayout.LayoutParams(-2, -2).also { it.rightMargin = dp(6) })
+                row.addView(seg("${m}p", fcMin == m) { fcMin = m; buildFocus() }, LinearLayout.LayoutParams(0, -2, 1f).also { it.leftMargin = dp(3); it.rightMargin = dp(3) })
             }
-            tc.addView(row, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(8) })
+            tc.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
         }
         val sb = btn("Bắt đầu phiên") {
             if (Store.focusEnd(this) <= System.currentTimeMillis()) {
