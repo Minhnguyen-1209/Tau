@@ -116,7 +116,7 @@ function leave(){if(stop){stop();stop=null}swf=null;swm=null;ta()}
 function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
 function menu(){leave();exitFs();if(stressT){clearTimeout(stressT);stressT=null}
 var lv=['D','V','K'].map(function(k){return best('snake'+k)}).join(' · ');
-A.innerHTML='<h1>Trò chơi</h1><div class="menu"><button data-g="snake">🐍 Rắn săn mồi<small>Kỷ lục (Dễ · Vừa · Khó): '+lv+'</small></button><button data-g="caro">⭕❌ Cờ caro 5 quân<small>2 người hoặc đấu máy · Thắng máy: '+best('caro')+'</small></button><button data-g="sudoku">🔢 Sudoku<small>'+(sdSaved()?'Có ván đang chơi · ':'')+'Dễ, Vừa, Khó</small></button><button data-g="stress">🫧 Xả stress<small>Bóng bóng, slime, vẽ, cát… không điểm số</small></button><button data-g="g2048">🧮 2048<small>Kỷ lục: '+best('g2048')+'</small></button><button data-g="mem">🃏 Lật thẻ ghép cặp<small>Ít lượt nhất: '+(best('mem_inv')?(1000-best('mem_inv')):'chưa có')+'</small></button><button data-g="tetris">🧱 Xếp hình (Tetris)<small>Kỷ lục: '+best('tetris')+'</small></button><button data-g="pen">⚽ Sút penalty<small>Chạm để ngắm và sút · rê tay để bắt bóng · thắng: '+best('pen')+'</small></button><button data-g="drive">🚗 Lái xe 3 làn<small>Xe khác tăng giảm tốc, xi nhan rồi mới chuyển làn · kỷ lục: '+best('drive')+'</small></button></div><div style="font-size:13px;opacity:.9">Chơi trong Tau không bị tính vào thời gian giải trí, hãy chơi có chừng mực.</div>';
+A.innerHTML='<h1>Trò chơi</h1><div class="menu"><button data-g="snake">🐍 Rắn săn mồi<small>Kỷ lục (Dễ · Vừa · Khó): '+lv+'</small></button><button data-g="caro">⭕❌ Cờ caro 5 quân<small>2 người hoặc đấu máy · Thắng máy: '+best('caro')+'</small></button><button data-g="sudoku">🔢 Sudoku<small>'+(sdSaved()?'Có ván đang chơi · ':'')+'Dễ, Vừa, Khó</small></button><button data-g="stress">🫧 Xả stress<small>Bóng bóng, slime, vẽ, cát… không điểm số</small></button><button data-g="g2048">🧮 2048<small>Kỷ lục: '+best('g2048')+'</small></button><button data-g="mem">🃏 Lật thẻ ghép cặp<small>Ít lượt nhất: '+(best('mem_inv')?(1000-best('mem_inv')):'chưa có')+'</small></button><button data-g="tetris">🧱 Xếp hình (Tetris)<small>Kỷ lục: '+best('tetris')+'</small></button><button data-g="pen">⚽ Sút penalty<small>Chạm để ngắm và sút · rê tay để bắt bóng · thắng: '+best('pen')+'</small></button><button data-g="drive">🚗 Lái xe 3 làn<small>Giữ màn hình để tăng tốc, vuốt ngang đổi làn · kỷ lục: '+best('drive')+'</small></button></div><div style="font-size:13px;opacity:.9">Chơi trong Tau không bị tính vào thời gian giải trí, hãy chơi có chừng mực.</div>';
 A.querySelectorAll('button').forEach(function(b){b.onclick=function(){G[b.dataset.g]()}})}
 function frame(title,html,back){
 A.innerHTML='<div class="bar"><button class="b w" id="bk">← '+(back?'Quay lại':'Menu')+'</button><span class="sc" id="sc"></span><span class="tg"><button id="tS"></button><button id="tV"></button><button id="tF">⛶</button></span></div><div class="card">'+html+'</div>';
@@ -126,13 +126,13 @@ document.getElementById('tS').onclick=function(){GS.snd=GS.snd?0:1;saveGS();pain
 document.getElementById('tV').onclick=function(){GS.vib=GS.vib?0:1;saveGS();paint();buzz(30)};
 document.getElementById('tF').onclick=function(){setFs(!fsOn);paint()};paint()}
 document.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
-document.addEventListener('touchmove',function(e){if(!swm)return;var t=e.touches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;sx=t.clientX;sy=t.clientY;if(Math.abs(dx)>Math.abs(dy))swm(dx>0?'R':'L');else swm(dy>0?'D':'U')},{passive:true});
+document.addEventListener('touchmove',function(e){if(!swm)return;var t=e.touches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<12)return;sx=t.clientX;sy=t.clientY;if(Math.abs(dx)>Math.abs(dy))swm(dx>0?'R':'L');else swm(dy>0?'D':'U')},{passive:true});
 document.addEventListener('touchend',function(e){if(!swf)return;var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;if(Math.abs(dx)>Math.abs(dy))swf(dx>0?'R':'L');else swf(dy>0?'D':'U')},{passive:true});
 function sw(el,f){swf=f;ta()}
 var G={};
 
 G.drive=function(){
-frame('','<canvas id="c" width="360" height="520" style="touch-action:none"></canvas><div class="msg" id="m"></div><div style="display:flex;gap:6px;margin-top:6px"><button class="b w" id="db" style="flex:1;padding:18px 0;font-size:16px">🛑 Phanh</button><button class="b w" id="dg" style="flex:1;padding:18px 0;font-size:16px">⛽ Ga</button></div><button class="b" id="go" style="width:100%;margin-top:6px"></button>');
+frame('','<canvas id="c" width="360" height="520" style="touch-action:none"></canvas><div class="msg" id="m"></div><div style="display:flex;gap:6px;margin-top:6px"><button class="b w" id="db" style="flex:1;padding:18px 0;font-size:18px">◀</button><button class="b" id="dg" style="flex:3;padding:18px 0;font-size:16px">⛽ Giữ để tăng tốc</button><button class="b w" id="dr" style="flex:1;padding:18px 0;font-size:18px">▶</button></div><button class="b" id="go" style="width:100%;margin-top:6px"></button>');
 var c=document.getElementById('c'),x=c.getContext('2d'),W=360,H=520,RL=60,LX=[W/2-RL,W/2,W/2+RL],K=5,PY=410,CW=34,CH=60;
 var st,pz,ps,px,pl,cars,sc,raf,last,gas,brk,flash,spawnT,over=false,shake=0;
 var COL=['#2563EB','#16A34A','#9333EA','#EAB308','#0891B2','#DB2777','#64748B'];
@@ -150,7 +150,7 @@ var P={};
 function clear(z,l,self){if(Math.abs(pz-z)<30&&Math.abs(px-l)<1.2)return false;
 for(var i=0;i<cars.length;i++){var o=cars[i];if(o===self)continue;if(Math.abs(o.z-z)<30&&(Math.abs(o.x-l)<1.2||Math.abs(o.tgt-l)<.5))return false}return true}
 function step(dt){
-var tgtS=ps;if(gas)tgtS=ps+22*dt;else if(brk)tgtS=ps-34*dt;else tgtS=ps-10*dt;
+var tgtS=ps;if(gas)tgtS=ps+26*dt;else tgtS=ps-24*dt;
 ps=Math.max(8,Math.min(60,tgtS));pz+=ps*dt;sc+=ps*dt/10;
 var d=pl-px;px+=Math.sign(d)*Math.min(Math.abs(d),2.6*dt);
 spawnT-=dt;if(spawnT<=0){spawnT=.7+Math.random()*1.1;var l=Math.floor(Math.random()*3),z=pz+(H-0)/K+30;
@@ -193,12 +193,12 @@ function pause(){if(st=='run'){st='pause';cancelAnimationFrame(raf);gas=0;brk=0;
 function mv(d){if(st!='run')return;var n=Math.max(0,Math.min(2,pl+d));if(n!=pl){pl=n;beep(520,.05);buzz(8)}}
 function hold(id,f){var e=document.getElementById(id);function on(ev){ev.preventDefault();f(1)}function off2(ev){f(0)}
 e.addEventListener('pointerdown',on);e.addEventListener('pointerup',off2);e.addEventListener('pointercancel',off2);e.addEventListener('pointerleave',off2)}
-hold('dg',function(v){gas=v;if(v)brk=0});hold('db',function(v){brk=v;if(v)gas=0});
-var dx0=0,dy0=0;c.addEventListener('pointerdown',function(e){dx0=e.clientX;dy0=e.clientY});
-c.addEventListener('pointerup',function(e){if(Math.abs(e.clientX-dx0)<14&&Math.abs(e.clientY-dy0)<14){var r=c.getBoundingClientRect();mv(e.clientX<r.left+r.width/2?-1:1)}});
+hold('dg',function(v){gas=v});
+document.getElementById('db').onclick=function(){mv(-1)};document.getElementById('dr').onclick=function(){mv(1)};
+c.addEventListener('pointerdown',function(e){e.preventDefault();gas=1});['pointerup','pointercancel','pointerleave'].forEach(function(n){c.addEventListener(n,function(){gas=0})});
 document.getElementById('go').onclick=function(){if(st=='ready')go();else if(st=='over'){init();go()}else if(st=='run')pause();else if(st=='pause')go()};
 swm=function(d){if(d=='L')mv(-1);else if(d=='R')mv(1);};ta();
-function key(e){if(e.key=='ArrowLeft')mv(-1);else if(e.key=='ArrowRight')mv(1);else if(e.key=='ArrowUp')gas=e.type=='keydown'?1:0;else if(e.key=='ArrowDown')brk=e.type=='keydown'?1:0}
+function key(e){if(e.key=='ArrowLeft')mv(-1);else if(e.key=='ArrowRight')mv(1);else if(e.key=='ArrowUp')gas=e.type=='keydown'?1:0;}
 document.addEventListener('keydown',key);document.addEventListener('keyup',key);
 function vis(){if(document.hidden)pause()}document.addEventListener('visibilitychange',vis);window.addEventListener('blur',pause);
 stop=function(){cancelAnimationFrame(raf);st='x';document.removeEventListener('visibilitychange',vis);window.removeEventListener('blur',pause);document.removeEventListener('keydown',key);document.removeEventListener('keyup',key)};
@@ -215,7 +215,7 @@ function lvBtns(){var h='';for(var k in LV)h+='<button class="'+(k==lv?'on':'')+
 function food(){do{fd={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}}while(sn.some(function(s){return s.x==fd.x&&s.y==fd.y}))}
 function msg(s){document.getElementById('m').textContent=s}
 function btn(){document.getElementById('go').textContent={ready:'▶ Bắt đầu',run:'⏸ Tạm dừng',pause:'▶ Tiếp tục',over:'↻ Chơi lại'}[st]}
-function init(){clearInterval(t);sn=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];dir='R';q=[];sc=0;st='ready';food();msg('Bấm Bắt đầu rồi vuốt hoặc bấm mũi tên');upd();btn();draw()}
+function init(){clearInterval(t);sn=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];dir='R';q=[];sc=0;st='ready';food();msg('Bấm Bắt đầu. Chạm lên/xuống (hoặc trái/phải) so với đầu rắn để rẽ, hoặc vuốt');upd();btn();draw()}
 function run(){clearInterval(t);t=setInterval(step,LV[lv].ms)}
 function pause(){if(st=='run'){st='pause';clearInterval(t);msg('Đang tạm dừng');btn()}}
 function turn(d){if(st!='run')return;var o={U:'D',D:'U',L:'R',R:'L'},last=q.length?q[q.length-1]:dir;if(d==last||d==o[last])return;if(q.length<2)q.push(d)}
@@ -228,6 +228,10 @@ function draw(){x.fillStyle='#FFF4EA';x.fillRect(0,0,400,400);x.fillStyle='#1F29
 document.getElementById('go').onclick=function(){if(st=='ready'||st=='over'){if(st=='over')init();st='run';msg('');run()}else if(st=='run')pause();else if(st=='pause'){st='run';msg('');run()}btn()};
 document.querySelectorAll('.dp button').forEach(function(b){b.onclick=function(){turn(b.dataset.d)}});
 swm=turn;ta();
+(function(){var d0=null;c.addEventListener('pointerdown',function(e){d0=[e.clientX,e.clientY,Date.now()]});
+c.addEventListener('pointerup',function(e){if(!d0||st!='run')return;var mvd=Math.hypot(e.clientX-d0[0],e.clientY-d0[1]);if(mvd>10||Date.now()-d0[2]>350)return;
+var r=c.getBoundingClientRect(),k=r.width/400,hx=r.left+(sn[0].x+.5)*S*k,hy=r.top+(sn[0].y+.5)*S*k,b=q.length?q[q.length-1]:dir;
+if(b=='L'||b=='R')turn(e.clientY<hy?'U':'D');else turn(e.clientX<hx?'L':'R')})})();
 function vis(){if(document.hidden)pause()}document.addEventListener('visibilitychange',vis);window.addEventListener('blur',pause);
 stop=function(){clearInterval(t);document.removeEventListener('visibilitychange',vis);window.removeEventListener('blur',pause)};
 lvBtns();init()};
@@ -557,4 +561,4 @@ init();
 };
 
 menu();
-</script><script src="pet.js"></script></body></html>
+</script><script src="games2.js"></script><script src="pet.js"></script></body></html>
