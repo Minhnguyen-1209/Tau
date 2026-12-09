@@ -17,6 +17,14 @@ function log(...a) {
 process.on('uncaughtException', (e) => { log('uncaughtException', e); });
 process.on('unhandledRejection', (e) => { log('unhandledRejection', e); });
 const OWNER = 'Nguyễn Tuấn Minh', EMAIL = 'ripminh1209@gmail.com', YEAR = '2026';
+// Bảng kiểu dự phòng (độ ưu tiên 0): phòng khi bảng kiểu mặc định của trình duyệt không được nạp trên một số máy Windows
+const UA_FALLBACK = ':where(html,address,blockquote,center,dialog,div,figure,figcaption,footer,form,header,hr,legend,main,p,pre,article,aside,h1,h2,h3,h4,h5,h6,hgroup,nav,section,dd,dl,dt,menu,ol,ul,details,summary,fieldset,optgroup,body){display:block}'
+  + ':where(head,link,meta,script,style,title,template,area,base,datalist,noembed,noframes,param,rp,[hidden]){display:none}'
+  + ':where(li){display:list-item}:where(table){display:table}:where(caption){display:table-caption}:where(colgroup){display:table-column-group}:where(col){display:table-column}:where(thead){display:table-header-group}:where(tbody){display:table-row-group}:where(tfoot){display:table-footer-group}:where(tr){display:table-row}:where(td,th){display:table-cell}'
+  + ':where(input,button,select,textarea,img,iframe,canvas,svg,label,span,a,b,i,em,strong,small,code,kbd){display:inline}:where(input,button,select,textarea,img,iframe,canvas,svg){display:inline-block}'
+  + ':where(h1){font-size:2em;margin:.67em 0}:where(h2){font-size:1.5em;margin:.83em 0}:where(h3){font-size:1.17em;margin:1em 0}:where(h4){margin:1.33em 0}:where(h5){font-size:.83em;margin:1.67em 0}:where(h6){font-size:.67em;margin:2.33em 0}'
+  + ':where(h1,h2,h3,h4,h5,h6,b,strong,th){font-weight:bold}:where(i,em,cite,var,address){font-style:italic}:where(p,blockquote,ul,ol,dl,pre){margin-block:1em}:where(ul,ol){padding-inline-start:40px}:where(ul){list-style-type:disc}:where(ol){list-style-type:decimal}'
+  + ':where(pre,code,kbd,samp,tt){font-family:monospace}:where(pre){white-space:pre}:where(small){font-size:smaller}:where(td,th){padding:1px}:where(body){margin:8px}';
 protocol.registerSchemesAsPrivileged([{ scheme: 'tau', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 let win = null, tray = null, quitting = false, usage = null, store = {}, storeFile = '';
@@ -114,7 +122,7 @@ function serve() {
       let body = buf;
       if (ext === '.html') {
         // Phòng khi bảng kiểu mặc định của trình duyệt không áp dụng: không bao giờ hiện chữ của style/script ra màn hình
-        body = Buffer.from(buf.toString('utf8').replace(/<head>/i, '<head><style>head,title,style,script,meta,link,template{display:none!important}</style>'), 'utf8');
+        body = Buffer.from(buf.toString('utf8').replace(/<head>/i, '<head><style>' + UA_FALLBACK + '</style>'), 'utf8');
       }
       return new Response(body, { headers: { 'content-type': MIME[ext] || 'application/octet-stream', 'x-content-type-options': 'nosniff' } });
     } catch (e) {
@@ -142,7 +150,7 @@ function createWindow() {
   win.webContents.on('did-finish-load', () => {
     setTimeout(async () => {
       try {
-        const r = await win.webContents.executeJavaScript('JSON.stringify({n:document.body?document.body.children.length:-1,t:typeof window.tauDesk,u:location.href})');
+        const r = await win.webContents.executeJavaScript('JSON.stringify({n:document.body?document.body.children.length:-1,t:typeof window.tauDesk,u:location.href,hd:getComputedStyle(document.head).display,ua:navigator.userAgent})');
         log('page check', r);
         const o = JSON.parse(r);
         if (o.n < 3 && !/^file:/.test(o.u)) { log('trang trống, thử tải trực tiếp từ tệp'); win.loadFile(path.join(__dirname, 'shell', 'index.html')); }
