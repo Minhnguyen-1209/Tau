@@ -410,7 +410,7 @@ document.querySelectorAll('#lvTet button').forEach(function(b){b.onclick=functio
 document.querySelectorAll('.dp button').forEach(function(b){b.onclick=function(){if(b.dataset.a=='N')init();else mv(b.dataset.a)}});
 swf=function(d){mv(d=='U'?'R2':d)};ta();stop=function(){clearTimeout(t)};init()};
 G.pen=function(){
-var LV={D:{n:'Dễ',smart:.3,kr:30,ur:38,kspd:150,uspd:230,err:9,off:.12,ct:.6},V:{n:'Vừa',smart:.55,kr:36,ur:30,kspd:190,uspd:195,err:14,off:.07,ct:.5},K:{n:'Khó',smart:.8,kr:40,ur:24,kspd:230,uspd:165,err:20,off:.03,ct:.42}};
+var LV={D:{n:'Dễ',smart:.3,kr:30,ur:46,kspd:150,uspd:270,err:9,off:.16,ct:.68},V:{n:'Vừa',smart:.55,kr:36,ur:38,kspd:190,uspd:235,err:14,off:.1,ct:.6},K:{n:'Khó',smart:.8,kr:40,ur:30,kspd:230,uspd:200,err:20,off:.05,ct:.5}};
 var lv='V',W=480,H=340,GL=130,GR=350,GT=46,GB=150,SX=240,SY=266,HX=240,HY=118;
 var hist={you:[],cpu:[]},round=0,done=false,st=null,last=0,on=true,raf;
 frame('','<div class="lvs" id="plv"></div><canvas id="c" width="480" height="340" style="touch-action:none;width:100%;border-radius:14px;display:block;background:#2f7d32"></canvas><div class="msg" id="m" style="min-height:24px"></div><div class="msg" id="hl" style="font-size:13px;font-weight:normal;color:#6B7280"></div><button class="b" id="rs" style="width:100%;margin-top:6px">🔄 Trận mới</button><div style="font-size:12px;color:#6B7280;text-align:center;margin-top:8px">5 lượt mỗi bên, hòa thì đá luân lưu đột tử</div>');
@@ -465,12 +465,12 @@ function finish(){done=true;st.ph='over';var ya=sum(hist.you),ca=sum(hist.cpu),w
 /* ---- cập nhật ---- */
 function cpuAim(){var L=LV[lv];
  if(Math.random()<L.off)return[SX+(Math.random()<.5?-1:1)*rnd(GR-SX+4,GR-SX+40),rnd(GT-20,GB-20)];
- var corner=Math.random()<.88,ex=corner?HX+(Math.random()<.5?-1:1)*rnd(70,104):rnd(GL+25,GR-25),ey=corner?(Math.random()<.5?rnd(GT+8,GT+30):rnd(GB-26,GB-6)):rnd(GT+16,GB-14);
+ var corner=Math.random()<.78,ex=corner?HX+(Math.random()<.5?-1:1)*rnd(70,104):rnd(GL+25,GR-25),ey=corner?(Math.random()<.5?rnd(GT+8,GT+30):rnd(GB-26,GB-6)):rnd(GT+16,GB-14);
  return[ex,ey]}
 function update(dt){
  if(!st)return;st.t+=dt;if(st.shake>0)st.shake=Math.max(0,st.shake-dt*2.2);if(st.kick>0)st.kick=Math.max(0,st.kick-dt*3);
  var L=LV[lv];
- if(st.ph=='run'&&st.t>=.5){var a=cpuAim();shoot('cpu',a[0],a[1])}
+ if(st.ph=='run'&&st.t>=.6){var a=cpuAim();shoot('cpu',a[0],a[1])}
  // thủ môn của bạn
  if((st.ph=='run'||st.ph=='fly')&&st.role=='save'){var dx=st.tp[0]-st.kp[0],dy=st.tp[1]-st.kp[1],d=Math.hypot(dx,dy),s=L.uspd*dt;if(d>1){var m=Math.min(d,s);st.kp[0]+=dx/d*m;st.kp[1]+=dy/d*m;st.kd=dx/d}}
  // thủ môn máy

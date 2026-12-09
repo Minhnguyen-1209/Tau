@@ -963,13 +963,14 @@ class MainActivity : Activity() {
                 arrayOf<Any>("∑", "Toán & Lý", "Công thức, trường hợp áp dụng, lưu ý.", "Mở công thức ↗", { showTab(6) })
             ))
             13 -> lifeGrid(ll, listOf(
-                arrayOf<Any>("🎮", "Trò chơi", "Các trò chơi nhỏ, kể cả lái xe 3 làn.", "Mở trò chơi ↗", { showTab(4) })
+                arrayOf<Any>("🎮", "Trò chơi", "Các trò chơi nhỏ, kể cả lái xe nhiều làn.", "Mở trò chơi ↗", { showTab(4) })
             ))
             else -> lifeGrid(ll, listOf(
                 arrayOf<Any>("💰", "Quỹ tiền", "Quản lý số dư, thu nhập, chi tiêu và các khoản nợ.", "Mở quản lý tiền ↗", { life3Parent = 11; showTab(3) }),
                 arrayOf<Any>("♡", "Sức khỏe", "Nước uống, vận động và dinh dưỡng.", "Mở sức khỏe ↗", { showTab(5) }),
                 arrayOf<Any>("▤", "Học tập", "Ghi chú, tiến độ học tập và từ vựng.", "Mở học tập ↗", { showTab(12) }),
-                arrayOf<Any>("♧", "Giải trí", "Trò chơi và hoạt động thư giãn.", "Mở giải trí ↗", { showTab(13) }),
+                arrayOf<Any>("🎮", "Trò chơi", "Xếp hình, lái xe, rắn, sút penalty và nhiều hơn.", "Mở trò chơi ↗", { openGames("g") }),
+                arrayOf<Any>("🌿", "Thư giãn", "Thở, âm thanh ngủ, đàn, hoa nở, xả stress.", "Mở thư giãn ↗", { openGames("c") }),
                 arrayOf<Any>("✿", "Nhãn dán", "Tạo nhãn dán và duyệt bộ sưu tập.", "Mở nhãn dán ↗", { showTab(14) })
             ))
         }
@@ -1688,7 +1689,12 @@ class MainActivity : Activity() {
 
     private fun ovl(i: Int) = i == 8 || i == 9 || i == 15
     private fun grpOf(i: Int) = when (i) { 10, 0, 2 -> 0; 1 -> 1; else -> 2 }
-    private fun parentOf(i: Int): Int = when (i) { 0, 2 -> 10; 3 -> life3Parent; 4 -> 13; 5 -> 11; 6, 7 -> 12; 12, 13, 14 -> 11; else -> -1 }
+    private fun openGames(t: String) {
+        try { gameWeb.evaluateJavascript("window.tauSetTab&&tauSetTab('" + t + "')", null) } catch (_: Throwable) {}
+        showTab(4)
+    }
+
+    private fun parentOf(i: Int): Int = when (i) { 0, 2 -> 10; 3 -> life3Parent; 4 -> 11; 5 -> 11; 6, 7 -> 12; 12, 13, 14 -> 11; else -> -1 }
 
     private fun showTab(i: Int) {
         val feat = when (i) { 3 -> "notes"; 4 -> "games"; 5 -> "health"; 6 -> "science"; 7 -> "english"; 8 -> "files"; else -> "" }
