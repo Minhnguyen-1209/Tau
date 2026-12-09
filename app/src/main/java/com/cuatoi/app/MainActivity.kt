@@ -515,8 +515,10 @@ class MainActivity : Activity() {
 
     private fun loadGames(w: WebView) {
         val pet = assets.open("pet.js").bufferedReader().use { it.readText() }
+        val g2 = assets.open("games2.js").bufferedReader().use { it.readText() }
         val html = assets.open("games.html").bufferedReader().use { it.readText() }
             .replace("<script src=\"pet.js\"></script>", "<script>" + pet + "</script>")
+            .replace("<script src=\"games2.js\"></script>", "<script>" + g2 + "</script>")
         w.loadDataWithBaseURL("https://tau.app/games/", html, "text/html", "utf-8", null)
     }
 
@@ -1235,7 +1237,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Giữ nút ✿ rồi lướt lên để chọn nhãn dán, nhả tay để gửi.", Toast.LENGTH_SHORT).show()
         }
         stFab = fab
-        fab.visibility = if (Store.p(this).getBoolean("st_global", true) && Settings.canDrawOverlays(this)) View.GONE else View.VISIBLE
+        fab.visibility = View.GONE
         layer.addView(fab, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.BOTTOM or Gravity.END).also { it.rightMargin = dp(14); it.bottomMargin = dp(84) })
     }
 
@@ -1419,7 +1421,6 @@ class MainActivity : Activity() {
             } else {
                 Store.p(this).edit().putBoolean("st_global", !glob).apply()
                 MonitorService.start(this)
-                stFab?.visibility = if (!glob) View.GONE else View.VISIBLE
                 buildStickers()
             }
         })
@@ -1734,7 +1735,7 @@ class MainActivity : Activity() {
                 setColor(if (on) Color.parseColor("#F5DFC9") else Color.TRANSPARENT)
             }
         }
-        stFab?.visibility = if (i == 4 || i == 14 || i == 9 || i == 15) View.GONE else View.VISIBLE
+        stFab?.visibility = View.GONE
         if (i == 4 || i == 14 || i == 9 || i == 15) stBar?.visibility = View.GONE
         refresh()
     }
