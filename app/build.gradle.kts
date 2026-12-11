@@ -36,6 +36,13 @@ android {
         getByName("debug") {
             signingConfig = signingConfigs.getByName("tau")
         }
+        // Bản phát hành: thu gọn, nhỏ và nhanh hơn, cùng khoá ký nên cài đè được lên bản debug.
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("tau")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
     }
 
     compileOptions {
