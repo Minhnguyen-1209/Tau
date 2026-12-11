@@ -528,6 +528,32 @@ object Usage {
 object Notif {
     private const val CH = "tau_main"
 
+    /** Nhắc việc kiểu báo thức: toàn màn hình, chuông và rung. Vẫn có thông báo thường làm dự phòng. */
+    fun alarm(c: Context, id: Int, title: String, text: String) {
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (!Store.p(c).getBoolean("big_alert", true)) { show(c, id, title, text); return }
+        val ch = NotificationChannel(AlarmActivity.CH_FULL, "Báo thức nhắc việc", NotificationManager.IMPORTANCE_HIGH)
+        ch.setSound(null, null)
+        ch.enableVibration(false)
+        nm.createNotificationChannel(ch)
+        val pi = AlarmActivity.pending(c, title, text, id)
+        val n = Notification.Builder(c, AlarmActivity.CH_FULL)
+            .setSmallIcon(R.drawable.ic_tau_fg)
+            .setContentTitle(title)
+            .setContentText(if (text.isEmpty()) "Đến giờ rồi" else text)
+            .setColor(0xFFC2410C.toInt())
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setOngoing(false)
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .setFullScreenIntent(pi, true)
+            .build()
+        nm.notify(id, n)
+        // Có quyền hiển thị trên app khác thì mở thẳng, không phải chờ hệ thống
+        try { if (android.provider.Settings.canDrawOverlays(c)) AlarmActivity.launch(c, title, text, id) } catch (_: Throwable) {}
+    }
+
     fun show(c: Context, id: Int, title: String, text: String) {
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(CH, "Nhắc nhở", NotificationManager.IMPORTANCE_HIGH))
@@ -688,7 +714,7 @@ object Reminders {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val id = i.getStringExtra("id") ?: return
-        Notif.show(c, 3000 + (id.hashCode() and 0xFFFF), i.getStringExtra("t") ?: "Nhắc việc", i.getStringExtra("b") ?: "")
+        Notif.alarm(c, 3000 + (id.hashCode() and 0xFFFF), i.getStringExtra("t") ?: "Nhắc việc", i.getStringExtra("b") ?: "")
     }
 }
 

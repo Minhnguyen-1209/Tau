@@ -169,6 +169,15 @@ class MainActivity : Activity() {
     /* ---------- Cầu nối cho phần web (ghi chú nhắc việc) ---------- */
     inner class Bridge {
         @JavascriptInterface
+        fun homeData(json: String) {
+            try {
+                JSONObject(json)
+                Store.p(applicationContext).edit().putString("home_data", json).apply()
+            } catch (e: Exception) {
+            }
+        }
+
+        @JavascriptInterface
         fun syncReminders(json: String) {
             Reminders.sync(applicationContext, json)
         }
@@ -747,6 +756,109 @@ class MainActivity : Activity() {
         Store.p(this).edit().putString("tasks", a.toString()).apply()
     }
 
+    /** Việc chưa làm, mục tiêu và ghi chú gần đây (dữ liệu do trang Ghi chú gửi sang). */
+    private fun homeWeb(ll: LinearLayout) {
+        val j = try { JSONObject(Store.p(this).getString("home_data", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+        val open = j.optJSONArray("open") ?: JSONArray()
+        val goals = j.optJSONArray("goals") ?: JSONArray()
+        val rec = j.optJSONArray("recent") ?: JSONArray()
+        val go = { life3Parent = 10; showTab(3) }
+        val now = System.currentTimeMillis()
+        val fmt = java.text.SimpleDateFormat("HH:mm d/M", java.util.Locale("vi"))
+
+        fun head(c: LinearLayout, icon: String, title: String, chipText: String, chipCol: Int) {
+            val h = LinearLayout(this)
+            h.gravity = Gravity.CENTER_VERTICAL
+            h.addView(tv("$icon $title", 16f, true), LinearLayout.LayoutParams(0, -2, 1f))
+            if (chipText.isNotEmpty()) {
+                val ch = tv(chipText, 12f, true, chipCol)
+                ch.setPadding(dp(10), dp(5), dp(10), dp(5))
+                val g = GradientDrawable()
+                g.setColor(Color.parseColor("#F8E7D7"))
+                g.cornerRadius = dp(12).toFloat()
+                ch.background = g
+                h.addView(ch)
+            }
+            c.addView(h)
+        }
+
+        // Việc chưa làm
+        val oc = card()
+        var late = 0
+        for (i in 0 until open.length()) { val w = open.getJSONObject(i).optLong("w"); if (w in 1 until now) late++ }
+        head(oc, "⏰", "Chưa làm & sắp tới", if (open.length() == 0) "Trống" else "${open.length()} việc", if (late > 0) Color.parseColor("#B91C1C") else deep)
+        if (open.length() == 0) {
+            oc.addView(tv("Không còn việc nào đang chờ. Thêm việc cần nhớ trong Ghi chú.", 13f, false, mut))
+        } else {
+            for (i in 0 until minOf(open.length(), 4)) {
+                val o = open.getJSONObject(i)
+                val w = o.optLong("w")
+                val row = LinearLayout(this)
+                row.orientation = LinearLayout.VERTICAL
+                row.setPadding(dp(12), dp(9), dp(12), dp(9))
+                val rg = GradientDrawable()
+                rg.cornerRadius = dp(14).toFloat()
+                rg.setColor(Color.parseColor(if (w in 1 until now) "#FDE8E8" else "#FFF6EC"))
+                row.background = rg
+                row.addView(tv(o.optString("t"), 15f, true))
+                if (w > 0) row.addView(tv((if (w < now) "Quá hạn · " else "Hẹn · ") + fmt.format(java.util.Date(w)), 12f, false, if (w < now) Color.parseColor("#B91C1C") else mut))
+                val lp = LinearLayout.LayoutParams(-1, -2)
+                lp.topMargin = dp(8)
+                oc.addView(row, lp)
+            }
+            if (open.length() > 4) oc.addView(tv("và ${open.length() - 4} việc khác…", 12f, false, mut))
+        }
+        oc.setOnClickListener { go() }
+        ll.addView(oc)
+
+        // Mục tiêu hôm nay
+        val gc = card()
+        var gd = 0
+        for (i in 0 until goals.length()) if (goals.getJSONObject(i).optBoolean("d")) gd++
+        head(gc, "🎯", "Mục tiêu hôm nay", if (goals.length() == 0) "Chưa đặt" else "$gd/${goals.length()}", deep)
+        if (goals.length() == 0) {
+            gc.addView(tv("Chạm để đặt mục tiêu cho hôm nay.", 13f, false, mut))
+        } else {
+            val bar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+            bar.max = goals.length()
+            bar.progress = gd
+            bar.progressTintList = android.content.res.ColorStateList.valueOf(orange)
+            val bl = LinearLayout.LayoutParams(-1, dp(8))
+            bl.topMargin = dp(10)
+            gc.addView(bar, bl)
+            for (i in 0 until minOf(goals.length(), 5)) {
+                val o = goals.getJSONObject(i)
+                val d = o.optBoolean("d")
+                val t = tv((if (d) "✓  " else "○  ") + o.optString("t"), 14f, false, if (d) mut else Color.parseColor("#573D2D"))
+                if (d) t.paintFlags = t.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                t.setPadding(0, dp(6), 0, 0)
+                gc.addView(t)
+            }
+        }
+        gc.setOnClickListener { go() }
+        ll.addView(gc)
+
+        // Ghi chú gần đây
+        val nc = card()
+        head(nc, "📝", "Ghi chú gần đây", "", deep)
+        if (rec.length() == 0) {
+            nc.addView(tv("Chưa có ghi chú nào.", 13f, false, mut))
+        } else {
+            for (i in 0 until rec.length()) {
+                val o = rec.getJSONObject(i)
+                val col = LinearLayout(this)
+                col.orientation = LinearLayout.VERTICAL
+                col.setPadding(0, dp(8), 0, 0)
+                col.addView(tv(o.optString("t"), 14f, true))
+                val b = o.optString("b")
+                if (b.isNotEmpty()) col.addView(tv(b, 12f, false, mut))
+                nc.addView(col)
+            }
+        }
+        nc.setOnClickListener { go() }
+        ll.addView(nc)
+    }
+
     private fun buildHome() {
         val ll = lHome
         ll.removeAllViews()
@@ -779,6 +891,8 @@ class MainActivity : Activity() {
                 runOnUiThread { if (tab == 10) big.text = if (sum < 0) "—" else T.fmt(sum) }
             }.start()
         }
+
+        homeWeb(ll)
 
         val sc = card()
         val sg = GradientDrawable()
@@ -3021,6 +3135,18 @@ class MainActivity : Activity() {
         val ttl = tv("Cài đặt", 22f, true)
         ttl.setPadding(0, dp(8), 0, dp(10))
         ll.addView(ttl)
+        val ac = card()
+        ac.addView(tv("Nhắc việc kiểu báo thức", 15f, true))
+        ac.addView(tv("Khi đến giờ nhắc, Tau mở toàn màn hình, bật chuông và rung như báo thức thật để bạn không bỏ lỡ.", 12f, false, mut))
+        val asw = Switch(this)
+        asw.text = "Bật nhắc việc toàn màn hình"
+        asw.textSize = 15f
+        asw.isChecked = Store.p(this).getBoolean("big_alert", true)
+        asw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("big_alert", v).apply() }
+        ac.addView(asw)
+        ac.addView(btn("Thử ngay") { Notif.alarm(this, 4999, "Thử nhắc việc", "Đây là thông báo toàn màn hình của Tau.") })
+        ac.addView(tv("Muốn hiện được khi đang dùng app khác hoặc khoá màn hình, hãy cấp quyền \"Hiển thị trên các ứng dụng khác\" và cho phép \"Thông báo toàn màn hình\" trong cài đặt app Tau.", 12f, false, mut))
+        ll.addView(ac)
         val dc = card()
         dc.addView(tv("Tệp tải xuống", 15f, true))
         dc.addView(tv("Xem, mở và dọn tệp trong thư mục Tải xuống.", 12f, false, mut))

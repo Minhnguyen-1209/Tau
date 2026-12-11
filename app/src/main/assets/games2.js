@@ -19,7 +19,13 @@ var GAMES=[
  ['sudoku','🔢','Sudoku',function(){return typeof sdSaved=='function'&&sdSaved()?'Có ván dở':'Dễ · Vừa · Khó'},'#FBE3EE'],
  ['mem','🃏','Lật thẻ',function(){return best('mem_inv')?(1000-best('mem_inv'))+' lượt':'Ghép cặp'},'#FFF1C2']];
 var CALM=[
- ['stress','🫧','Xả stress',function(){return'Bóng, slime, vẽ, cát'},'#DFF1FB'],
+ ['st:pet','🐶','Nuôi Bơ',function(){return'Cún cưng: xoa đầu, ném bóng'},'#FFE6D5'],
+ ['st:bub','🫧','Nổ bóng bóng',function(){return'Chạm là nổ, nghe đã tai'},'#DFF1FB'],
+ ['st:slime','🟣','Slime',function(){return'Bóp, kéo, nặn thoải mái'},'#EBDDFB'],
+ ['st:draw','🎨','Vẽ tự do',function(){return'Vẽ bằng ngón tay'},'#FFF1C2'],
+ ['st:sand','⏳','Cát rơi',function(){return'Cát chảy theo tay bạn'},'#FBEFD2'],
+ ['st:pop','🔘','Bấm bóng bóp',function(){return'Pop-it vô tận'},'#FBE3EE'],
+ ['st:ball','✨','Bóng phát sáng',function(){return'Nảy và toả sáng'},'#E6E8FA'],
  ['breath','🌬️','Thở cùng Tau',function(){return'Hít sâu 1–5 phút'},'#E2F3EA'],
  ['sounds','🌧️','Âm thanh ngủ',function(){return'Mưa, sóng, gió, lửa'},'#E6E8FA'],
  ['piano','🎹','Đàn thư giãn',function(){return'Chạm là có giai điệu'},'#FCE6EF'],
@@ -35,7 +41,9 @@ L.forEach(function(g){h+='<button data-g="'+g[0]+'" style="--bg:'+g[4]+'"><em>'+
 h+='</div><div style="font-size:12px;color:var(--tau-muted);text-align:center;margin-top:14px">Chơi có chừng mực nhé.</div>';
 A.innerHTML=h;
 A.querySelectorAll('.gtabs button').forEach(function(b){b.onclick=function(){TAB=b.dataset.t;try{localStorage.setItem('tau_gtab',TAB)}catch(e){}menu()}});
-A.querySelectorAll('.gtiles button').forEach(function(b){b.onclick=function(){G[b.dataset.g]()}})};
+A.querySelectorAll('.gtiles button').forEach(function(b){b.onclick=function(){var g=b.dataset.g;if(g.indexOf('st:')==0)ST[g.slice(3)]();else G[g]()}})};
+stFrame=function(t,html){frame('','<div style="font-weight:bold;margin-bottom:8px">'+t+'</div>'+html,menu)};
+G.stress=function(){TAB='c';menu()};
 var st=document.createElement('style');st.textContent='#sc{aspect-ratio:auto!important;display:inline!important;border:0!important;font-size:15px!important;color:var(--tau-orange-dark)!important;font-weight:700!important;width:auto!important}.gtabs{display:flex;gap:4px;background:#F7EADD;padding:4px;border-radius:16px;margin:10px 0 12px}.gtabs button{flex:1;background:transparent!important;color:var(--tau-muted)!important;border:0!important;border-radius:12px;padding:11px 6px;font-weight:700;font-size:15px;box-shadow:none}.gtabs button.on{background:#fff!important;color:var(--tau-orange-dark)!important;box-shadow:0 2px 8px rgba(103,67,38,.12)}.gtabs i{font-style:normal;font-size:11px;background:#FFE5D2;color:#A94312;border-radius:9px;padding:1px 7px;margin-left:4px}.ghero{background:linear-gradient(125deg,#E98242,#D96D30);color:#fff;border-radius:20px;padding:16px 18px;margin-bottom:12px;box-shadow:0 8px 20px rgba(217,109,48,.22)}.ghero b{display:block;font-size:17px}.ghero span{display:block;font-size:13px;opacity:.92;margin-top:3px}.gtiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.gtiles button{background:var(--bg)!important;color:var(--tau-ink)!important;border:1px solid rgba(0,0,0,.04)!important;border-radius:20px;padding:16px 12px;text-align:left;display:flex;flex-direction:column;gap:2px;min-height:112px;box-shadow:var(--tau-shadow)}.gtiles em{font-style:normal;font-size:34px;line-height:1.1}.gtiles b{font-size:16px;margin-top:6px}.gtiles small{font-size:12px;color:#7a6455!important}.pbar{display:flex;gap:6px;margin-top:8px}.pbar button{flex:1;padding:15px 0;font-size:18px;border-radius:14px;touch-action:none;user-select:none}.chp{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}.chp button{padding:8px 14px;border-radius:999px;font-size:13px}.chp button.on{background:var(--tau-orange)!important;color:#fff!important}';
 document.head.appendChild(st);
 

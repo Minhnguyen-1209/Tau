@@ -251,7 +251,10 @@ var K="cua-toi-v1";
 var S={exp:[],notes:[],todos:[],focus:[],dis:{},screen:{},limit:180,mins:25,run:null,words:[],gram:[],dir:"en",budget:0,fund:null,flog:[],debts:[]};
 try{var r=localStorage.getItem(K);if(r)S=Object.assign(S,JSON.parse(r));}catch(e){}
 if(S.todos&&S.todos.length){S.todos.forEach(function(t){S.notes.push({id:t.id,t:t.t,b:"",w:t.w,done:t.done,notified:t.notified})});S.todos=[]}
-function save(){try{localStorage.setItem(K,JSON.stringify(S));}catch(e){}}
+function homeSummary(){var k=day(),ns=S.notes||[];var open=ns.filter(function(n){return !n.done}).sort(function(a,b){return (a.w||9e15)-(b.w||9e15)}).slice(0,8).map(function(n){return{t:n.t,b:(n.b||"").slice(0,90),w:n.w||0}});var rec=ns.slice(-3).reverse().map(function(n){return{t:n.t,b:(n.b||"").slice(0,90),w:n.w||0,done:!!n.done}});var g=((S.dg||{})[k]||[]).map(function(x){return{t:x.t,d:!!x.d}});return{open:open,recent:rec,goals:g,total:ns.length,day:k}}
+function pushHome(){try{if(window.TauApp&&TauApp.homeData)TauApp.homeData(JSON.stringify(homeSummary()))}catch(e){}}
+function save(){try{localStorage.setItem(K,JSON.stringify(S));}catch(e){}pushHome()}
+setTimeout(pushHome,800);
 function $(i){return document.getElementById(i)}
 function day(d){d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function money(n){return Math.round(n).toLocaleString("vi-VN")+" ₫"}
