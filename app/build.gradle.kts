@@ -22,24 +22,9 @@ android {
         versionName = "$verMajor.$verMinor"
     }
 
-    // Khoá ký cố định: mọi bản build đều cùng chữ ký nên cài đè được và giữ nguyên dữ liệu.
-    signingConfigs {
-        create("tau") {
-            storeFile = file("tau.jks")
-            storePassword = "tau-personal"
-            keyAlias = "tau"
-            keyPassword = "tau-personal"
-        }
-    }
-
+    // Việc ký bản phát hành làm ở CI bằng khoá bí mật (GitHub Secrets) kèm app/tau.lineage; trong repo không có khoá.
     buildTypes {
-        getByName("debug") {
-            signingConfig = signingConfigs.getByName("tau")
-        }
-        // Bản phát hành: thu gọn, nhỏ và nhanh hơn, cùng khoá ký nên cài đè được lên bản debug.
         getByName("release") {
-            // CI đặt TAU_EXTERNAL_SIGN=1 để ký riêng bằng khoá bí mật (apksigner). Không có thì dùng khoá cũ.
-            if (System.getenv("TAU_EXTERNAL_SIGN").isNullOrEmpty()) signingConfig = signingConfigs.getByName("tau")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

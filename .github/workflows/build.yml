@@ -30,8 +30,6 @@ jobs:
         run: echo "VER=$(grep '^major=' version.properties | cut -d= -f2).$(( ${{ github.run_number }} - $(grep '^base=' version.properties | cut -d= -f2) ))" >> $GITHUB_ENV
 
       - name: Build
-        env:
-          TAU_EXTERNAL_SIGN: ${{ secrets.TAU_KS_B64 != '' && '1' || '' }}
         run: gradle assembleRelease --no-daemon
 
       - name: Ký bản release
@@ -44,27 +42,20 @@ jobs:
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           if [ -n "$KS_B64" ]; then
             echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/new.jks"
-            # Chuỗi chuyển khoá: máy đang cài bản ký bằng khoá cũ vẫn cập nhật được lên khoá mới
-            $BT/apksigner rotate --out "$RUNNER_TEMP/tau.lineage" \
-              --old-signer --ks app/tau.jks --ks-pass pass:tau-personal --ks-key-alias tau --key-pass pass:tau-personal \
-              --new-signer --ks "$RUNNER_TEMP/new.jks" --ks-pass env:KS_PASS --ks-key-alias "$KS_ALIAS" --key-pass env:KS_PASS
             $BT/zipalign -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
             $BT/apksigner sign --ks "$RUNNER_TEMP/new.jks" --ks-pass env:KS_PASS --ks-key-alias "$KS_ALIAS" --key-pass env:KS_PASS \
-              --v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true --min-sdk-version 28 --rotation-min-sdk-version 28 --lineage "$RUNNER_TEMP/tau.lineage" --out "$OUT" "$RUNNER_TEMP/aligned.apk"
-            cp "$RUNNER_TEMP/tau.lineage" tau.lineage
+              --v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true --min-sdk-version 28 --rotation-min-sdk-version 28 --lineage app/tau.lineage --out "$OUT" "$RUNNER_TEMP/aligned.apk"
             rm -f "$RUNNER_TEMP/new.jks"
+            echo "KS_OK=1" >> $GITHUB_ENV
+            $BT/apksigner verify -v --print-certs "$OUT" | grep -E "Verifies|v[0-9] scheme|SHA-256" || true
           else
-            echo "::warning::Chưa có secrets, đang ký bằng khoá cũ (công khai)."
-            cp app/build/outputs/apk/release/app-release.apk "$OUT"
+            echo "::warning::Không có secrets (PR hoặc fork): chỉ biên dịch, không ký."
           fi
-          $BT/apksigner verify -v --print-certs "$OUT" | grep -E "Verifies|v[0-9] scheme|SHA-256|rotation" || true
 
       - name: Publish APK to Releases
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.KS_OK == '1'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
           name: "[ĐIỆN THOẠI] Tau ${{ env.VER }} (v${{ github.run_number }})"
-          files: |
-            Tau-${{ env.VER }}-release.apk
-            tau.lineage
+          files: Tau-${{ env.VER }}-release.apk
