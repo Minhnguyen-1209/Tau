@@ -3,3 +3,4 @@
 -keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
 -keepattributes *Annotation*,SourceFile,LineNumberTable
 -dontwarn **
+# ký bằng khoá mới từ GitHub Secrets
