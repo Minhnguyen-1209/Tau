@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         applicationId = "com.cuatoi.app"
-        minSdk = 26
+        minSdk = 28
         targetSdk = 34
         versionCode = run
         versionName = "$verMajor.$verMinor"
