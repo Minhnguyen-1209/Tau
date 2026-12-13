@@ -741,19 +741,145 @@ class MainActivity : Activity() {
     private var stShape = 0
     private var stPhoto: android.graphics.Bitmap? = null
 
-    private fun loadTasks(): JSONArray {
-        val today = T.key(T.dayStart(System.currentTimeMillis()))
+    /** Toàn bộ việc đã lưu. Việc xong từ hơn 14 ngày trước sẽ được dọn; việc chưa xong luôn được giữ. */
+    private fun allTasks(): JSONArray {
         val all = try { JSONArray(Store.p(this).getString("tasks", "[]")) } catch (e: Exception) { JSONArray() }
+        val lim = T.key(T.addDays(T.dayStart(System.currentTimeMillis()), -14))
         val out = JSONArray()
         for (i in 0 until all.length()) {
             val o = all.optJSONObject(i) ?: continue
-            if (o.optString("day") == today) out.put(o)
+            if (o.optBoolean("done") && o.optString("day") < lim) continue
+            out.put(o)
         }
         return out
     }
 
     private fun saveTasks(a: JSONArray) {
         Store.p(this).edit().putString("tasks", a.toString()).apply()
+    }
+
+    /** Điểm tự đánh giá hôm nay: "cơ thể,tinh thần" (1-5) hoặc null. */
+    private fun checkin(day: String): IntArray? {
+        val v = Store.p(this).getString("chk_$day", null) ?: return null
+        val p = v.split(",")
+        return if (p.size == 2) intArrayOf(p[0].toIntOrNull() ?: 0, p[1].toIntOrNull() ?: 0) else null
+    }
+
+    private fun focusStats(): Pair<Long, Int> {
+        val t0 = T.dayStart(System.currentTimeMillis())
+        val hist = Store.focusHist(this)
+        var todayMin = 0L
+        val days = HashSet<Long>()
+        for (i in 0 until hist.length()) {
+            val o = hist.getJSONObject(i)
+            val st = o.getLong("s")
+            days.add(T.dayStart(st))
+            if (st >= t0) todayMin += o.getLong("d")
+        }
+        var streak = 0
+        var dd = if (days.contains(t0)) t0 else T.addDays(t0, -1)
+        while (days.contains(dd)) { streak++; dd = T.addDays(dd, -1) }
+        return Pair(todayMin, streak)
+    }
+
+    /** Dòng chấm trạng thái, thẻ chuỗi ngày, hỏi thăm sức khoẻ và danh sách việc còn lại buổi tối. */
+    private fun homeTop(ll: LinearLayout) {
+        val now = System.currentTimeMillis()
+        val todayKey = T.key(T.dayStart(now))
+        val (todayMin, streak) = focusStats()
+
+        // Chuỗi ngày tập trung
+        val r = LinearLayout(this)
+        for (k in 0..1) {
+            val c = card()
+            c.addView(tv(if (k == 0) "🔥 Chuỗi tập trung" else "⏱ Hôm nay", 12f, false, mut))
+            val v = tv(if (k == 0) "$streak ngày" else "$todayMin phút", 22f, true, if (k == 0 && streak > 0) deep else ink)
+            v.setPadding(0, dp(6), 0, 0)
+            c.addView(v)
+            c.addView(tv(if (k == 0) (if (streak == 0) "Tập trung hôm nay để bắt đầu" else "Giữ nhịp nhé!") else "Tập trung đã ghi", 11f, false, mut))
+            val lp = LinearLayout.LayoutParams(0, -2, 1f)
+            lp.leftMargin = if (k == 1) dp(6) else 0
+            lp.rightMargin = if (k == 0) dp(6) else 0
+            lp.bottomMargin = dp(12)
+            c.layoutParams = lp
+            c.setOnClickListener { showTab(1) }
+            r.addView(c)
+        }
+        ll.addView(r, LinearLayout.LayoutParams(-1, -2))
+
+        // Sau 20:30: những việc còn dở
+        val cal = java.util.Calendar.getInstance()
+        val late = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE) >= 20 * 60 + 30
+        val pend = Nag.pending(this)
+        if (late && pend.isNotEmpty()) {
+            val c = card()
+            val g = GradientDrawable()
+            g.setColor(Color.parseColor("#FDE8E8"))
+            g.setStroke(dp(2), Color.parseColor("#E5484D"))
+            g.cornerRadius = dp(20).toFloat()
+            c.background = g
+            c.addView(tv("🌙 Còn ${pend.size} việc chưa làm hôm nay", 16f, true, Color.parseColor("#B91C1C")))
+            c.addView(tv("Làm nhanh vài việc trước khi ngủ nhé.", 12f, false, mut))
+            for (t in pend.take(5)) {
+                val x = tv("•  $t", 14f, false, Color.parseColor("#573D2D"))
+                x.setPadding(0, dp(6), 0, 0)
+                c.addView(x)
+            }
+            if (pend.size > 5) c.addView(tv("và ${pend.size - 5} việc khác…", 12f, false, mut))
+            ll.addView(c)
+        }
+
+        // Hỏi thăm sức khoẻ
+        val cc = card()
+        cc.addView(tv("💚 Hôm nay bạn thế nào?", 16f, true))
+        val cur = checkin(todayKey)
+        val faces = arrayOf("😫", "😕", "😐", "🙂", "😄")
+        val words = arrayOf("rất kém", "hơi kém", "bình thường", "khá tốt", "rất tốt")
+        for (kind in 0..1) {
+            cc.addView(tv(if (kind == 0) "Sức khoẻ cơ thể" else "Tinh thần", 12f, false, mut).also { it.setPadding(0, dp(10), 0, dp(4)) })
+            val row = LinearLayout(this)
+            for (n in 1..5) {
+                val sel = cur != null && cur[kind] == n
+                val b = Button(this)
+                b.text = faces[n - 1]
+                b.textSize = 20f
+                b.stateListAnimator = null
+                b.minHeight = 0; b.minimumHeight = 0; b.minWidth = 0; b.minimumWidth = 0
+                b.setPadding(0, dp(8), 0, dp(8))
+                val bg = GradientDrawable()
+                bg.cornerRadius = dp(14).toFloat()
+                bg.setColor(if (sel) Color.parseColor("#FFD9BD") else Color.parseColor("#F4EAE2"))
+                if (sel) bg.setStroke(dp(2), orange)
+                b.background = bg
+                b.setOnClickListener {
+                    val c0 = cur ?: intArrayOf(0, 0)
+                    c0[kind] = n
+                    Store.p(this).edit().putString("chk_$todayKey", "${c0[0]},${c0[1]}").apply()
+                    buildHome()
+                }
+                val lp = LinearLayout.LayoutParams(0, -2, 1f)
+                lp.rightMargin = if (n < 5) dp(6) else 0
+                row.addView(b, lp)
+            }
+            cc.addView(row)
+        }
+        // Nhận xét ngắn và xu hướng 7 ngày
+        var sum = 0; var cnt = 0
+        for (d in 0..6) { val x = checkin(T.key(T.addDays(T.dayStart(now), -d))); if (x != null && x[0] > 0 && x[1] > 0) { sum += x[0] + x[1]; cnt += 2 } }
+        val verdict = if (cur == null || cur[0] == 0 || cur[1] == 0) "Chọn cả hai mục để Tau đánh giá hôm nay."
+        else {
+            val avg = (cur[0] + cur[1]) / 2.0
+            "Hôm nay: cơ thể ${words[cur[0] - 1]}, tinh thần ${words[cur[1] - 1]}. " + when {
+                avg >= 4 -> "Một ngày khoẻ, cứ giữ nhịp."
+                avg >= 3 -> "Ổn. Nhớ uống nước và nghỉ giữa giờ."
+                else -> "Hơi mệt. Hãy nghỉ sớm, giảm việc nặng và nói chuyện với ai đó bạn tin."
+            }
+        }
+        val vt = tv(verdict, 13f, false, deep)
+        vt.setPadding(0, dp(10), 0, 0)
+        cc.addView(vt)
+        if (cnt >= 4) cc.addView(tv("Trung bình 7 ngày: " + String.format(java.util.Locale.US, "%.1f", sum.toDouble() / cnt) + "/5", 12f, false, mut))
+        ll.addView(cc)
     }
 
     /** Việc chưa làm, mục tiêu và ghi chú gần đây (dữ liệu do trang Ghi chú gửi sang). */
@@ -892,6 +1018,7 @@ class MainActivity : Activity() {
             }.start()
         }
 
+        homeTop(ll)
         homeWeb(ll)
 
         val sc = card()
@@ -905,15 +1032,8 @@ class MainActivity : Activity() {
         val shc = LinearLayout(this)
         shc.orientation = LinearLayout.VERTICAL
         shc.addView(tv("📣 Lịch học & thông báo", 16f, true))
-        shc.addView(tv("Việc cần làm hôm nay · giữ lâu để xoá", 12f, false, mut))
+        shc.addView(tv("Việc chưa xong hôm qua được giữ lại, đánh dấu đỏ · giữ lâu để xoá", 12f, false, mut))
         sh.addView(shc, LinearLayout.LayoutParams(0, -2, 1f))
-        val chip = tv("Hôm nay", 12f, true, deep)
-        chip.setPadding(dp(10), dp(6), dp(10), dp(6))
-        val cg = GradientDrawable()
-        cg.setColor(Color.parseColor("#F8E7D7"))
-        cg.cornerRadius = dp(12).toFloat()
-        chip.background = cg
-        sh.addView(chip)
         sc.addView(sh)
         val note = RemoteConfig.notice(this)
         if (note.isNotEmpty()) {
@@ -921,10 +1041,18 @@ class MainActivity : Activity() {
             n.setPadding(0, dp(8), 0, 0)
             sc.addView(n)
         }
-        val tasks = loadTasks()
+        val tasks = allTasks()
+        val todayKey2 = T.key(T.dayStart(System.currentTimeMillis()))
+        val yKey = T.key(T.addDays(T.dayStart(System.currentTimeMillis()), -1))
         var done = 0
+        var shown = 0
         for (i in 0 until tasks.length()) {
             val o = tasks.getJSONObject(i)
+            val dk = o.optString("day")
+            val old = dk < todayKey2
+            if (old && o.optBoolean("done")) continue
+            if (!old && dk != todayKey2) continue
+            shown++
             val isDone = o.optBoolean("done")
             if (isDone) done++
             val row = LinearLayout(this)
@@ -932,12 +1060,17 @@ class MainActivity : Activity() {
             row.setPadding(dp(10), dp(10), dp(10), dp(10))
             val rg = GradientDrawable()
             rg.cornerRadius = dp(14).toFloat()
-            rg.setColor(Color.parseColor(if (isDone) "#EAF2E3" else "#FFF6EC"))
+            rg.setColor(Color.parseColor(if (isDone) "#EAF2E3" else if (old) "#FDE8E8" else "#FFF6EC"))
+            if (old && !isDone) rg.setStroke(dp(1), Color.parseColor("#E5484D"))
             row.background = rg
             val cb = CheckBox(this)
             cb.isChecked = isDone
             val col = LinearLayout(this)
             col.orientation = LinearLayout.VERTICAL
+            if (old) {
+                val lbl = if (dk == yKey) "CHƯA LÀM HÔM QUA" else "CHƯA LÀM TỪ " + (try { java.text.SimpleDateFormat("d/M", java.util.Locale.US).format(java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).parse(dk)!!) } catch (e: Exception) { dk })
+                col.addView(tv(lbl, 11f, true, Color.parseColor("#B91C1C")))
+            }
             col.addView(tv(o.optString("subject").uppercase(), 11f, true, Color.parseColor("#B56B34")))
             col.addView(tv(o.optString("title"), 15f, true))
             val d = o.optInt("dur", 0)
@@ -967,7 +1100,7 @@ class MainActivity : Activity() {
             lp.topMargin = dp(8)
             sc.addView(row, lp)
         }
-        val prog = tv("Đã hoàn thành $done/${tasks.length()} công việc", 12f, false, mut)
+        val prog = tv("Đã hoàn thành $done/$shown công việc", 12f, false, mut)
         prog.setPadding(0, dp(10), 0, dp(4))
         sc.addView(prog)
 
@@ -1023,8 +1156,9 @@ class MainActivity : Activity() {
             val r = LinearLayout(this)
             for (k in 0..1) {
                 val lp = LinearLayout.LayoutParams(0, -2, 1f)
-                lp.leftMargin = if (k == 1) dp(5) else 0
-                lp.rightMargin = if (k == 0) dp(5) else 0
+                lp.leftMargin = if (k == 1) dp(6) else 0
+                lp.rightMargin = if (k == 0) dp(6) else 0
+                lp.bottomMargin = dp(12)
                 if (i + k < items.size) {
                     val it2 = items[i + k]
                     @Suppress("UNCHECKED_CAST")
@@ -1194,7 +1328,12 @@ class MainActivity : Activity() {
             streak++
             dd = T.addDays(dd, -1)
         }
-        val tasks = loadTasks()
+        val tasks = JSONArray()
+        run {
+            val tk = T.key(T.dayStart(System.currentTimeMillis()))
+            val al = allTasks()
+            for (i in 0 until al.length()) if (al.getJSONObject(i).optString("day") == tk) tasks.put(al.getJSONObject(i))
+        }
         var tdone = 0
         for (i in 0 until tasks.length()) if (tasks.getJSONObject(i).optBoolean("done")) tdone++
         val ac = foldCard(ll, "Thành tích", "Tập trung, công việc và nhãn dán")
@@ -1539,6 +1678,23 @@ class MainActivity : Activity() {
                 buildStickers()
             }
         })
+        val stOv = Settings.canDrawOverlays(this)
+        val stSvc = MonitorService.inst != null
+        val stOn = MonitorService.inst?.stickerShown() == true
+        val stMsg = when {
+            !glob -> "Trạng thái: đang tắt."
+            !stOv -> "Trạng thái: thiếu quyền \"Hiển thị trên các ứng dụng khác\". Chạm nút ở trên để cấp."
+            !stSvc -> "Trạng thái: dịch vụ theo dõi chưa chạy (có thể bị hệ thống tắt vì thiếu RAM). Chạm \"Hiện lại nút ✿\"."
+            stOn -> "Trạng thái: nút đang hiện trên màn hình."
+            else -> "Trạng thái: chưa thấy nút. Chạm \"Hiện lại nút ✿\"."
+        }
+        hb.addView(tv(stMsg, 12f, true, if (stOn) deep else Color.parseColor("#B91C1C")))
+        hb.addView(btn("Hiện lại nút ✿ (đặt lại vị trí)") {
+            Store.p(this).edit().putBoolean("st_global", true).remove("st_x").remove("st_y").apply()
+            MonitorService.inst?.stickerReset()
+            MonitorService.start(this)
+            h.postDelayed({ buildStickers() }, 1500)
+        })
         hb.addView(tv("Nút ✿ nổi trên mọi app. Kéo nhanh để đổi chỗ; giữ yên rồi lướt lên để chọn. Nút nổi cần dịch vụ theo dõi đang chạy.", 12f, false, mut))
         hb.addView(btn("Cỡ nút ✿: ${Store.p(this).getInt("st_fab", 46)}") {
             askSec("Cỡ nút nhãn dán (30 đến 90)", Store.p(this).getInt("st_fab", 46), 30, 90) { Store.p(this).edit().putInt("st_fab", it).apply(); buildStickers() }
@@ -1759,6 +1915,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         checkLicense()
+        Nag.schedule(this)
         loadApps()
         refresh()
         h.post(tick)
@@ -2895,8 +3052,9 @@ class MainActivity : Activity() {
                 v.setPadding(0, dp(6), 0, 0)
                 c.addView(v)
                 val lp = LinearLayout.LayoutParams(0, -2, 1f)
-                lp.leftMargin = if (k == 1) dp(5) else 0
-                lp.rightMargin = if (k == 0) dp(5) else 0
+                lp.leftMargin = if (k == 1) dp(6) else 0
+                lp.rightMargin = if (k == 0) dp(6) else 0
+                lp.bottomMargin = dp(12)
                 c.layoutParams = lp
                 r.addView(c)
             }
@@ -3147,6 +3305,24 @@ class MainActivity : Activity() {
         alm.addView(btn("Thử ngay") { Notif.alarm(this, 4999, "Thử nhắc việc", "Đây là thông báo toàn màn hình của Tau.") })
         alm.addView(tv("Muốn hiện được khi đang dùng app khác hoặc khoá màn hình, hãy cấp quyền \"Hiển thị trên các ứng dụng khác\" và cho phép \"Thông báo toàn màn hình\" trong cài đặt app Tau.", 12f, false, mut))
         ll.addView(alm)
+        val nc2 = card()
+        nc2.addView(tv("Nhắc việc chưa làm", 15f, true))
+        nc2.addView(tv("Tau nhắc lại đều đặn khi còn việc chưa xong (từ 7:00 đến 23:00). Chọn khoảng cách giữa các lần nhắc.", 12f, false, mut))
+        val nrow = LinearLayout(this)
+        val opts = intArrayOf(0, 15, 30, 60, 120)
+        val cur2 = Store.p(this).getInt("nag_min", 0)
+        for (m in opts) {
+            val b = seg(if (m == 0) "Tắt" else if (m < 60) "$m p" else "${m / 60} giờ", m == cur2) {
+                Store.p(this).edit().putInt("nag_min", m).apply()
+                Nag.schedule(this)
+                buildSettings()
+            }
+            val lp2 = LinearLayout.LayoutParams(0, -2, 1f)
+            lp2.rightMargin = dp(4)
+            nrow.addView(b, lp2)
+        }
+        nc2.addView(nrow, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(10) })
+        ll.addView(nc2)
         val dc = card()
         dc.addView(tv("Tệp tải xuống", 15f, true))
         dc.addView(tv("Xem, mở và dọn tệp trong thư mục Tải xuống.", 12f, false, mut))

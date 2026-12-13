@@ -112,6 +112,9 @@
             android:name=".HealthReceiver"
             android:exported="false" />
         <receiver
+            android:name=".NagReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".ReminderReceiver"
             android:exported="false" />
         <receiver

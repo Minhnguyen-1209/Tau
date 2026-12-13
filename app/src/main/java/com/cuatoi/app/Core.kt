@@ -720,6 +720,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
+        Nag.schedule(c)
         Health.scheduleAll(c)
         Reminders.restore(c)
         if (i.action == Intent.ACTION_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED) MonitorService.start(c)
@@ -837,5 +838,52 @@ object Updater {
             Store.p(c).edit().putString("upd_err", e.javaClass.simpleName).putLong("upd_at", now).apply()
         }
         return available(c)
+    }
+}
+
+
+/* ---------- Nhắc lặp lại việc chưa làm ---------- */
+object Nag {
+    private fun pi(c: Context): PendingIntent =
+        PendingIntent.getBroadcast(c, 4801, Intent(c, NagReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    /** Tên các việc chưa làm: việc ở trang chủ (hôm nay và các ngày trước) và ghi chú chưa xong. */
+    fun pending(c: Context): List<String> {
+        val out = ArrayList<String>()
+        val today = T.key(T.dayStart(System.currentTimeMillis()))
+        try {
+            val a = org.json.JSONArray(Store.p(c).getString("tasks", "[]"))
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                if (!o.optBoolean("done") && o.optString("day") <= today) out.add(o.optString("title"))
+            }
+        } catch (_: Exception) {}
+        try {
+            val j = org.json.JSONObject(Store.p(c).getString("home_data", "{}") ?: "{}")
+            val o = j.optJSONArray("open")
+            if (o != null) for (i in 0 until o.length()) out.add(o.getJSONObject(i).optString("t"))
+        } catch (_: Exception) {}
+        return out.filter { it.isNotBlank() }
+    }
+
+    fun schedule(c: Context) {
+        val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val m = Store.p(c).getInt("nag_min", 0)
+        am.cancel(pi(c))
+        if (m <= 0) return
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + m * 60000L, pi(c))
+    }
+}
+
+class NagReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        try {
+            val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            val p = Nag.pending(c)
+            if (h in 7..22 && p.isNotEmpty()) {
+                Notif.show(c, 4801, "Còn ${p.size} việc chưa làm", p.take(3).joinToString(" · "))
+            }
+        } catch (_: Throwable) {}
+        Nag.schedule(c)
     }
 }

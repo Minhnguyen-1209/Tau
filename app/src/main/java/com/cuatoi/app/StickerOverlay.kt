@@ -44,6 +44,8 @@ class StickerOverlay(private val ctx: Context) {
         return p
     }
 
+    fun shown(): Boolean = fab != null
+
     fun wanted(): Boolean = pr().getBoolean("st_global", true) && (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(ctx))
 
     /** Gọi định kỳ: bật, tắt hoặc đổi cỡ nút theo cài đặt. */
