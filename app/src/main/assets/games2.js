@@ -43,6 +43,22 @@ A.innerHTML=h;
 A.querySelectorAll('.gtabs button').forEach(function(b){b.onclick=function(){TAB=b.dataset.t;try{localStorage.setItem('tau_gtab',TAB)}catch(e){}menu()}});
 A.querySelectorAll('.gtiles button').forEach(function(b){b.onclick=function(){var g=b.dataset.g;if(g.indexOf('st:')==0)ST[g.slice(3)]();else G[g]()}})};
 stFrame=function(t,html){frame('','<div style="font-weight:bold;margin-bottom:8px">'+t+'</div>'+html,menu)};
+
+/* Co khung game vua man hinh: toan bo ban choi + nut dieu khien nam gon, khong phai cuon */
+var _frame0=frame;
+function fitCanvas(){var c=document.querySelector('#c');if(!c||c.tagName!=='CANVAS')return;
+ var cw=c.width,ch=c.height,below=0,e=c.nextElementSibling;
+ c.style.width='100%';c.style.maxWidth='none';c.style.height='auto';
+ while(e){var cs=getComputedStyle(e);below+=e.offsetHeight+(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0);e=e.nextElementSibling}
+ var top=c.getBoundingClientRect().top+(window.pageYOffset||0);
+ var availH=window.innerHeight-top-below-12;
+ var par=c.parentElement,maxW=par?par.clientWidth:c.clientWidth;
+ var w=Math.max(250,Math.min(maxW,availH*cw/ch,cw*1.15));
+ c.style.width=w+'px';c.style.display='block';c.style.marginLeft='auto';c.style.marginRight='auto'}
+frame=function(){var r=_frame0.apply(this,arguments);window.scrollTo(0,0);fitCanvas();setTimeout(fitCanvas,150);return r};
+window.addEventListener('resize',function(){setTimeout(fitCanvas,100)});
+/* Luon cho phep cuon trang khi dang o menu */
+setInterval(function(){if(document.querySelector('.gtiles')&&document.body.style.touchAction!=='pan-y')document.body.style.touchAction='pan-y'},400);
 G.stress=function(){TAB='c';menu()};
 var st=document.createElement('style');st.textContent='#sc{aspect-ratio:auto!important;display:inline!important;border:0!important;font-size:15px!important;color:var(--tau-orange-dark)!important;font-weight:700!important;width:auto!important}.gtabs{display:flex;gap:4px;background:#F7EADD;padding:4px;border-radius:16px;margin:10px 0 12px}.gtabs button{flex:1;background:transparent!important;color:var(--tau-muted)!important;border:0!important;border-radius:12px;padding:11px 6px;font-weight:700;font-size:15px;box-shadow:none}.gtabs button.on{background:#fff!important;color:var(--tau-orange-dark)!important;box-shadow:0 2px 8px rgba(103,67,38,.12)}.gtabs i{font-style:normal;font-size:11px;background:#FFE5D2;color:#A94312;border-radius:9px;padding:1px 7px;margin-left:4px}.ghero{background:linear-gradient(125deg,#E98242,#D96D30);color:#fff;border-radius:20px;padding:16px 18px;margin-bottom:12px;box-shadow:0 8px 20px rgba(217,109,48,.22)}.ghero b{display:block;font-size:17px}.ghero span{display:block;font-size:13px;opacity:.92;margin-top:3px}.gtiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.gtiles button{background:var(--bg)!important;color:var(--tau-ink)!important;border:1px solid rgba(0,0,0,.04)!important;border-radius:20px;padding:16px 12px;text-align:left;display:flex;flex-direction:column;gap:2px;min-height:112px;box-shadow:var(--tau-shadow)}.gtiles em{font-style:normal;font-size:34px;line-height:1.1}.gtiles b{font-size:16px;margin-top:6px}.gtiles small{font-size:12px;color:#7a6455!important}.pbar{display:flex;gap:6px;margin-top:8px}.pbar button{flex:1;padding:15px 0;font-size:18px;border-radius:14px;touch-action:none;user-select:none}.chp{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}.chp button{padding:8px 14px;border-radius:999px;font-size:13px}.chp button.on{background:var(--tau-orange)!important;color:#fff!important}';
 document.head.appendChild(st);
