@@ -230,6 +230,45 @@ object Store {
         val keep = JSONArray()
         for (i in Math.max(0, a.length() - 40) until a.length()) keep.put(a.get(i))
         p(c).edit().putString("fc_hist", keep.toString()).remove("fc_start").apply()
+        if (done >= 1L) dayAdd(c, T.key(T.dayStart(s)), done.toInt())
+    }
+
+    /** Phút tập trung theo từng ngày, giữ vĩnh viễn (khác với fc_hist chỉ giữ 40 phiên gần nhất). */
+    fun days(c: Context): JSONObject {
+        val raw = p(c).getString("fc_days", null)
+        if (raw != null) return try { JSONObject(raw) } catch (e: Exception) { JSONObject() }
+        val o = JSONObject()
+        val h = focusHist(c)
+        for (i in 0 until h.length()) {
+            val x = h.getJSONObject(i)
+            if (x.optLong("d") >= 1L) {
+                val k = T.key(T.dayStart(x.getLong("s")))
+                o.put(k, o.optInt(k, 0) + x.getLong("d").toInt())
+            }
+        }
+        p(c).edit().putString("fc_days", o.toString()).apply()
+        return o
+    }
+
+    fun dayAdd(c: Context, key: String, min: Int) {
+        val o = days(c)
+        o.put(key, o.optInt(key, 0) + min)
+        p(c).edit().putString("fc_days", o.toString()).apply()
+    }
+
+    /** Tổng số lần chặn từ trước đến nay. */
+    fun blkTotal(c: Context): Int {
+        var n = 0
+        for ((k, v) in p(c).all) {
+            if (k.startsWith("blk_") && v is String) {
+                try {
+                    val o = JSONObject(v)
+                    val it = o.keys()
+                    while (it.hasNext()) n += o.optInt(it.next(), 0)
+                } catch (_: Exception) {}
+            }
+        }
+        return n
     }
 
     fun focusHist(c: Context): JSONArray = try { JSONArray(p(c).getString("fc_hist", "[]") ?: "[]") } catch (e: Exception) { JSONArray() }

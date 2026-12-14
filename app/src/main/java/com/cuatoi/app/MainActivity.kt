@@ -767,19 +767,165 @@ class MainActivity : Activity() {
 
     private fun focusStats(): Pair<Long, Int> {
         val t0 = T.dayStart(System.currentTimeMillis())
-        val hist = Store.focusHist(this)
-        var todayMin = 0L
-        val days = HashSet<Long>()
-        for (i in 0 until hist.length()) {
-            val o = hist.getJSONObject(i)
-            val st = o.getLong("s")
-            days.add(T.dayStart(st))
-            if (st >= t0) todayMin += o.getLong("d")
-        }
+        val d = Store.days(this)
+        val todayMin = d.optInt(T.key(t0), 0).toLong()
         var streak = 0
-        var dd = if (days.contains(t0)) t0 else T.addDays(t0, -1)
-        while (days.contains(dd)) { streak++; dd = T.addDays(dd, -1) }
+        var dd = if (d.has(T.key(t0))) t0 else T.addDays(t0, -1)
+        while (d.has(T.key(dd))) { streak++; dd = T.addDays(dd, -1) }
         return Pair(todayMin, streak)
+    }
+
+    private fun bestStreak(d: JSONObject): Int {
+        val ks = ArrayList<String>()
+        val it = d.keys()
+        while (it.hasNext()) ks.add(it.next())
+        ks.sort()
+        var best = 0
+        var run = 0
+        var prev: Long = -1
+        for (k in ks) {
+            val t = try { T.dayStart(java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).parse(k)!!.time) } catch (e: Exception) { continue }
+            run = if (prev > 0 && T.addDays(prev, 1) == t) run + 1 else 1
+            if (run > best) best = run
+            prev = t
+        }
+        return best
+    }
+
+    private fun fmtMin(m: Int): String = if (m < 60) "$m phút" else "${m / 60} giờ ${m % 60} phút"
+
+    /** Chi tiết chuỗi ngày: biểu ngữ, tổng thời gian, số lần chặn và lịch từng tháng. */
+    private fun showStreak() {
+        val d = Store.days(this)
+        val (_, streak) = focusStats()
+        val sv = ScrollView(this)
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(16), dp(16), dp(16), dp(8))
+        sv.addView(box)
+
+        // biểu ngữ chuỗi
+        val ban = LinearLayout(this)
+        ban.gravity = Gravity.CENTER
+        ban.setPadding(dp(16), dp(18), dp(16), dp(18))
+        val bg = GradientDrawable()
+        bg.setColor(Color.parseColor("#FFF1DC"))
+        bg.setStroke(dp(2), Color.parseColor("#F5C98A"))
+        bg.cornerRadius = dp(20).toFloat()
+        ban.background = bg
+        ban.addView(tv("🔥", 30f, false))
+        val bt = LinearLayout(this)
+        bt.orientation = LinearLayout.VERTICAL
+        bt.setPadding(dp(12), 0, 0, 0)
+        bt.addView(tv("$streak ngày liên tiếp", 22f, true, deep))
+        bt.addView(tv("Kỷ lục: ${bestStreak(d)} ngày", 12f, false, mut))
+        ban.addView(bt)
+        box.addView(ban, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(12) })
+
+        // hai ô tổng
+        var total = 0
+        val ki = d.keys()
+        while (ki.hasNext()) total += d.optInt(ki.next(), 0)
+        val row = LinearLayout(this)
+        for (k in 0..1) {
+            val c = LinearLayout(this)
+            c.orientation = LinearLayout.VERTICAL
+            c.gravity = Gravity.CENTER
+            c.setPadding(dp(8), dp(16), dp(8), dp(16))
+            val g = GradientDrawable()
+            g.setColor(Color.parseColor(if (k == 0) "#E8F4EE" else "#FDEBEA"))
+            g.cornerRadius = dp(18).toFloat()
+            c.background = g
+            c.addView(tv(if (k == 0) fmtMin(total) else "${Store.blkTotal(this)} lần", 20f, true, if (k == 0) Color.parseColor("#2F6B52") else Color.parseColor("#C2413D")))
+            c.addView(tv(if (k == 0) "đã tập trung" else "đã chặn", 12f, false, mut))
+            val lp = LinearLayout.LayoutParams(0, -2, 1f)
+            lp.leftMargin = if (k == 1) dp(6) else 0
+            lp.rightMargin = if (k == 0) dp(6) else 0
+            row.addView(c, lp)
+        }
+        box.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(14) })
+
+        // lịch tháng
+        val cal = java.util.Calendar.getInstance()
+        cal.set(java.util.Calendar.DAY_OF_MONTH, 1)
+        val calBox = LinearLayout(this)
+        calBox.orientation = LinearLayout.VERTICAL
+        box.addView(calBox)
+        fun render() {
+            calBox.removeAllViews()
+            val head = LinearLayout(this)
+            head.gravity = Gravity.CENTER_VERTICAL
+            val prev = tv("‹", 26f, true, mut)
+            prev.setPadding(dp(14), 0, dp(14), 0)
+            prev.setOnClickListener { cal.add(java.util.Calendar.MONTH, -1); render() }
+            val nxt = tv("›", 26f, true, mut)
+            nxt.setPadding(dp(14), 0, dp(14), 0)
+            nxt.setOnClickListener { cal.add(java.util.Calendar.MONTH, 1); render() }
+            val ttl = tv("Tháng ${cal.get(java.util.Calendar.MONTH) + 1} năm ${cal.get(java.util.Calendar.YEAR)}", 15f, true)
+            ttl.gravity = Gravity.CENTER
+            head.addView(prev)
+            head.addView(ttl, LinearLayout.LayoutParams(0, -2, 1f))
+            head.addView(nxt)
+            calBox.addView(head)
+            val wk = LinearLayout(this)
+            for (n in arrayOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")) {
+                val x = tv(n, 11f, true, mut)
+                x.gravity = Gravity.CENTER
+                x.setPadding(0, dp(10), 0, dp(6))
+                wk.addView(x, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            calBox.addView(wk)
+            val first = cal.clone() as java.util.Calendar
+            val lead = (first.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
+            val dim = first.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+            val todayKey = T.key(T.dayStart(System.currentTimeMillis()))
+            var cell = 0
+            var mDays = 0
+            var mMin = 0
+            var r: LinearLayout? = null
+            val total2 = ((lead + dim + 6) / 7) * 7
+            while (cell < total2) {
+                if (cell % 7 == 0) {
+                    r = LinearLayout(this)
+                    calBox.addView(r, LinearLayout.LayoutParams(-1, -2))
+                }
+                val day = cell - lead + 1
+                val tvc = TextView(this)
+                tvc.gravity = Gravity.CENTER
+                tvc.textSize = 13f
+                if (day in 1..dim) {
+                    val c2 = first.clone() as java.util.Calendar
+                    c2.set(java.util.Calendar.DAY_OF_MONTH, day)
+                    val key = T.key(T.dayStart(c2.timeInMillis))
+                    val m = d.optInt(key, 0)
+                    tvc.text = "$day"
+                    val g = GradientDrawable()
+                    g.cornerRadius = dp(10).toFloat()
+                    if (m > 0) {
+                        mDays++; mMin += m
+                        g.setColor(Color.parseColor("#CFEBD9"))
+                        g.setStroke(dp(1), Color.parseColor("#8CCBA6"))
+                        tvc.setTextColor(Color.parseColor("#1F5A3E"))
+                        tvc.typeface = Typeface.DEFAULT_BOLD
+                    } else {
+                        tvc.setTextColor(if (key > todayKey) Color.parseColor("#C9BBAE") else ink)
+                    }
+                    if (key == todayKey) g.setStroke(dp(2), orange)
+                    tvc.background = g
+                    tvc.setOnClickListener { Toast.makeText(this, if (m > 0) "Ngày $day: ${fmtMin(m)}" else "Ngày $day: chưa tập trung", Toast.LENGTH_SHORT).show() }
+                }
+                val lp = LinearLayout.LayoutParams(0, dp(38), 1f)
+                lp.setMargins(dp(2), dp(2), dp(2), dp(2))
+                r!!.addView(tvc, lp)
+                cell++
+            }
+            val sm = tv("Tháng này: $mDays ngày · ${fmtMin(mMin)}", 12f, false, mut)
+            sm.gravity = Gravity.CENTER
+            sm.setPadding(0, dp(10), 0, 0)
+            calBox.addView(sm)
+        }
+        render()
+        android.app.AlertDialog.Builder(this).setView(sv).setPositiveButton("Đóng", null).show()
     }
 
     /** Dòng chấm trạng thái, thẻ chuỗi ngày, hỏi thăm sức khoẻ và danh sách việc còn lại buổi tối. */
@@ -792,7 +938,7 @@ class MainActivity : Activity() {
         val r = LinearLayout(this)
         for (k in 0..1) {
             val c = card()
-            c.addView(tv(if (k == 0) "🔥 Chuỗi tập trung" else "⏱ Hôm nay", 12f, false, mut))
+            c.addView(tv(if (k == 0) "🔥 Chuỗi liên tiếp" else "⏱ Hôm nay", 12f, false, mut))
             val v = tv(if (k == 0) "$streak ngày" else "$todayMin phút", 22f, true, if (k == 0 && streak > 0) deep else ink)
             v.setPadding(0, dp(6), 0, 0)
             c.addView(v)
@@ -802,7 +948,7 @@ class MainActivity : Activity() {
             lp.rightMargin = if (k == 0) dp(6) else 0
             lp.bottomMargin = dp(12)
             c.layoutParams = lp
-            c.setOnClickListener { showTab(1) }
+            c.setOnClickListener { showStreak() }
             r.addView(c)
         }
         ll.addView(r, LinearLayout.LayoutParams(-1, -2))
@@ -1322,12 +1468,7 @@ class MainActivity : Activity() {
             if (st >= t0) todayMin += o.getLong("d")
             if (st >= T.addDays(t0, -6)) min7 += o.getLong("d")
         }
-        var streak = 0
-        var dd = if (days.contains(t0)) t0 else T.addDays(t0, -1)
-        while (days.contains(dd)) {
-            streak++
-            dd = T.addDays(dd, -1)
-        }
+        val streak = focusStats().second
         val tasks = JSONArray()
         run {
             val tk = T.key(T.dayStart(System.currentTimeMillis()))
@@ -3038,12 +3179,7 @@ class MainActivity : Activity() {
                 days.add(T.dayStart(st))
                 if (st >= t0) todayMin += o.getLong("d")
             }
-            var streak = 0
-            var dd = if (days.contains(t0)) t0 else T.addDays(t0, -1)
-            while (days.contains(dd)) {
-                streak++
-                dd = T.addDays(dd, -1)
-            }
+            val streak = focusStats().second
             val r = LinearLayout(this)
             for (k in 0..1) {
                 val c = card()
