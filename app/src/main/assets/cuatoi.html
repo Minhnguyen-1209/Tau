@@ -222,6 +222,7 @@ body{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
       <input id="w-vi" placeholder="Tiếng Việt (không cần dấu cũng được)" autocomplete="off">
       <div class="row"><button id="w-quick" style="flex:2">Thêm (Enter)</button><button class="ghost" id="w-look" style="flex:1">Tra nghĩa</button></div>
       <div class="mut" id="w-msg"></div>
+      <button class="ghost" id="w-enr">Bổ sung từ loại + đồng nghĩa cho cả kho (cần mạng)</button>
       <details><summary class="mut">Nhập nhiều từ cùng lúc</summary>
         <textarea id="w-in" style="margin-top:8px" placeholder="Mỗi dòng một từ. Có thể ghi:&#10;apple = qua tao&#10;reluctant | mien cuong&#10;Hoặc chỉ ghi một từ để tự tra (cần mạng)"></textarea>
         <div class="row" style="margin-top:6px"><button id="w-add" style="flex:1">Thêm / tra từng dòng</button></div>
@@ -439,8 +440,8 @@ function addWords(a){
   var n=0,dup=0;a.forEach(function(w){
     if(!w||!w.en)return;
     var k=String(w.en).trim().toLowerCase(),old=S.words.filter(function(x){return x.en.toLowerCase()===k})[0];
-    if(old){if(w.vi&&!old.vi)old.vi=w.vi;dup++;return}
-    S.words.push({id:Date.now()+Math.random(),en:String(w.en).trim(),vi:(w.vi||"").trim(),ipa:w.ipa||"",ex:w.ex||"",exvi:w.exvi||"",box:0,st:0,lapses:0,seen:0,due:Date.now()});n++;
+    if(old){if(w.vi&&!old.vi)old.vi=w.vi;if(w.pos&&!old.pos)old.pos=w.pos;if(w.syn&&!old.syn)old.syn=w.syn;dup++;return}
+    S.words.push({id:Date.now()+Math.random(),en:String(w.en).trim(),vi:(w.vi||"").trim(),ipa:w.ipa||"",ex:w.ex||"",exvi:w.exvi||"",pos:w.pos||"",syn:w.syn||"",box:0,st:0,lapses:0,seen:0,due:Date.now()});n++;
   });save();LAST_DUP=dup;return n;
 }
 var LAST_DUP=0;
@@ -464,25 +465,37 @@ function jget(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(r.sta
 function mm(q,pair){return jget("https://api.mymemory.translated.net/get?q="+encodeURIComponent(q)+"&langpair="+pair).then(function(j){
   var c=[],add=function(t){t=(t||"").trim();if(t&&c.map(function(x){return x.toLowerCase()}).indexOf(t.toLowerCase())<0)c.push(t)};
   add(j.responseData&&j.responseData.translatedText);(j.matches||[]).slice(0,8).forEach(function(m){if(m.quality===undefined||+m.quality>=60)add(m.translation)});return c.slice(0,5)})}
-function dic(w){return jget("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(w)).then(function(j){var e=j[0]||{},ipa=e.phonetic||"";(e.phonetics||[]).forEach(function(p){if(!ipa&&p.text)ipa=p.text});var ex="";(e.meanings||[]).forEach(function(m){(m.definitions||[]).forEach(function(d){if(!ex&&d.example)ex=d.example})});return{ipa:ipa,ex:ex}}).catch(function(){return{ipa:"",ex:""}})}
+function dic(w){return jget("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(w)).then(function(j){var e=j[0]||{},ipa=e.phonetic||"";(e.phonetics||[]).forEach(function(p){if(!ipa&&p.text)ipa=p.text});var ex="",pos=[],syn=[];
+  j.forEach(function(en){(en.meanings||[]).forEach(function(m){var ps=m.partOfSpeech;if(ps&&pos.indexOf(ps)<0)pos.push(ps);(m.synonyms||[]).forEach(function(x){if(syn.indexOf(x)<0&&x.toLowerCase()!==String(w).toLowerCase())syn.push(x)});(m.definitions||[]).forEach(function(d){(d.synonyms||[]).forEach(function(x){if(syn.indexOf(x)<0&&x.toLowerCase()!==String(w).toLowerCase())syn.push(x)});if(!ex&&d.example)ex=d.example})})});
+  return{ipa:ipa,ex:ex,pos:pos.slice(0,4).join(", "),syn:syn.slice(0,6).join(", ")}}).catch(function(){return{ipa:"",ex:"",pos:"",syn:""}})}
+var POSVI={noun:"danh từ",verb:"động từ",adjective:"tính từ",adverb:"trạng từ",preposition:"giới từ",conjunction:"liên từ",pronoun:"đại từ",interjection:"thán từ",determiner:"hạn định từ",article:"mạo từ",numeral:"số từ",exclamation:"thán từ",abbreviation:"viết tắt"};
+function posVi(p){return String(p||"").split(/\s*,\s*/).filter(Boolean).map(function(x){return POSVI[x.toLowerCase()]||x}).join(", ")}
+/* Tự bổ sung từ loại / từ đồng nghĩa nền (cần mạng), mỗi từ một lần */
+function enrich(w){if(!w||w.enr||navigator.onLine===false)return Promise.resolve();return dic(w.en.replace(/\(.*?\)/g,"").trim().toLowerCase()).then(function(d){if(d.pos||d.syn||d.ipa){if(!w.pos&&d.pos)w.pos=d.pos;if(!w.syn&&d.syn)w.syn=d.syn;if(!w.ipa&&d.ipa)w.ipa=d.ipa;if(!w.ex&&d.ex)w.ex=d.ex}w.enr=1;save()})}
 function lookup(term){var vi=VI_RE.test(term);
-  if(vi)return mm(term,"vi|en").then(function(c){if(!c.length)throw new Error("none");var en=c[0].toLowerCase();return dic(en).then(function(d){return{vi:term,cands:c.map(function(x){return x.toLowerCase()}),en:en,ipa:d.ipa,ex:d.ex,mode:"vi"}})});
-  return mm(term,"en|vi").then(function(c){if(!c.length)throw new Error("none");return dic(term).then(function(d){return{en:term,cands:c,vi:c[0],ipa:d.ipa,ex:d.ex,mode:"en"}})})}
+  if(vi)return mm(term,"vi|en").then(function(c){if(!c.length)throw new Error("none");var en=c[0].toLowerCase();return dic(en).then(function(d){return{vi:term,cands:c.map(function(x){return x.toLowerCase()}),en:en,ipa:d.ipa,ex:d.ex,pos:d.pos,syn:d.syn,mode:"vi"}})});
+  return mm(term,"en|vi").then(function(c){if(!c.length)throw new Error("none");return dic(term).then(function(d){return{en:term,cands:c,vi:c[0],ipa:d.ipa,ex:d.ex,pos:d.pos,syn:d.syn,mode:"en"}})})}
 var REV=[];
 function revR(){var el=$("w-sug");el.hidden=!REV.length;
   el.innerHTML=REV.length?'<b>Kiểm tra rồi bấm Lưu</b><div class="mut">Tự điền từ từ điển trực tuyến, có thể chưa chính xác. Bạn sửa được mọi ô trước khi lưu.</div>'+REV.map(function(r,i){return '<div class="card stack" style="margin-top:8px">'+(r.err?'<div class="od">Không tra được "'+esc(r.src)+'". Hãy tự nhập nghĩa.</div>':(r.cands&&r.cands.length>1?'<div class="mut">Có nhiều nghĩa, chọn nghĩa đúng ý bạn:</div><select data-pick="'+i+'">'+r.cands.map(function(c,k){return '<option value="'+k+'"'+(k===r.sel?' selected':'')+'>'+esc(c)+'</option>'}).join("")+'</select>':''))+
-  '<input data-f="en" data-i="'+i+'" value="'+esc(r.en||"")+'" placeholder="Tiếng Anh"><input data-f="vi" data-i="'+i+'" value="'+esc(r.vi||"")+'" placeholder="Tiếng Việt"><input data-f="ipa" data-i="'+i+'" value="'+esc(r.ipa||"")+'" placeholder="Phiên âm IPA"><input data-f="ex" data-i="'+i+'" value="'+esc(r.ex||"")+'" placeholder="Câu ví dụ"><div class="row"><button data-save="'+i+'" style="flex:1">Lưu</button><button class="ghost" data-skip="'+i+'" style="flex:1">Bỏ</button></div></div>'}).join(""):""}
-$("w-sug").onclick=function(ev){var d=ev.target.dataset;if(d.save!==undefined){var r=REV[+d.save];if(!r.en||!r.vi){$("w-msg").textContent="Cần có cả tiếng Anh và tiếng Việt.";return}addWords([{en:r.en,vi:r.vi,ipa:r.ipa,ex:r.ex}]);REV.splice(+d.save,1);revR();wlist()}else if(d.skip!==undefined){REV.splice(+d.skip,1);revR()}};
+  '<input data-f="en" data-i="'+i+'" value="'+esc(r.en||"")+'" placeholder="Tiếng Anh"><input data-f="vi" data-i="'+i+'" value="'+esc(r.vi||"")+'" placeholder="Tiếng Việt"><input data-f="ipa" data-i="'+i+'" value="'+esc(r.ipa||"")+'" placeholder="Phiên âm IPA"><input data-f="ex" data-i="'+i+'" value="'+esc(r.ex||"")+'" placeholder="Câu ví dụ"><input data-f="pos" data-i="'+i+'" value="'+esc(r.pos||"")+'" placeholder="Từ loại (noun, verb...)"><input data-f="syn" data-i="'+i+'" value="'+esc(r.syn||"")+'" placeholder="Từ đồng nghĩa"><div class="row"><button data-save="'+i+'" style="flex:1">Lưu</button><button class="ghost" data-skip="'+i+'" style="flex:1">Bỏ</button></div></div>'}).join(""):""}
+$("w-sug").onclick=function(ev){var d=ev.target.dataset;if(d.save!==undefined){var r=REV[+d.save];if(!r.en||!r.vi){$("w-msg").textContent="Cần có cả tiếng Anh và tiếng Việt.";return}addWords([{en:r.en,vi:r.vi,ipa:r.ipa,ex:r.ex,pos:r.pos,syn:r.syn}]);REV.splice(+d.save,1);revR();wlist()}else if(d.skip!==undefined){REV.splice(+d.skip,1);revR()}};
 $("w-sug").oninput=function(ev){var d=ev.target.dataset;if(d.f){REV[+d.i][d.f]=ev.target.value}};
-$("w-sug").onchange=function(ev){var d=ev.target.dataset;if(d.pick!==undefined){var r=REV[+d.pick],k=+ev.target.value;r.sel=k;if(r.mode==="vi"){r.en=r.cands[k];dic(r.en).then(function(x){r.ipa=x.ipa;r.ex=x.ex;revR()})}else{r.vi=r.cands[k]}revR()}};
+$("w-sug").onchange=function(ev){var d=ev.target.dataset;if(d.pick!==undefined){var r=REV[+d.pick],k=+ev.target.value;r.sel=k;if(r.mode==="vi"){r.en=r.cands[k];dic(r.en).then(function(x){r.ipa=x.ipa;r.ex=x.ex;r.pos=x.pos;r.syn=x.syn;revR()})}else{r.vi=r.cands[k]}revR()}};
 
 /* Thêm nhanh: tiếng Anh + tiếng Việt, không cần dấu, Enter để lưu */
 function quickAdd(){var en=$("w-en").value.trim(),vi=$("w-vi").value.trim(),m=$("w-msg");
   if(!en){$("w-en").focus();return}
   if(!vi){m.textContent="Nhập nghĩa tiếng Việt, hoặc bấm Tra nghĩa (cần mạng).";$("w-vi").focus();return}
   var n=addWords([{en:en,vi:vi}]);m.textContent=n?'Đã thêm "'+en+'".':'Từ "'+en+'" đã có trong kho.';
+  if(n){var nw=S.words[S.words.length-1];enrich(nw).then(function(){wlist()})}
   $("w-en").value="";$("w-vi").value="";$("w-en").focus();wlist()}
 $("w-quick").onclick=quickAdd;
+var ENRB=false;
+$("w-enr").onclick=function(){var m=$("w-msg");if(ENRB)return;if(navigator.onLine===false){m.textContent="Đang không có mạng.";return}
+  var L=S.words.filter(function(w){return !w.enr});if(!L.length){m.textContent="Mọi từ đã được bổ sung.";return}
+  ENRB=true;var i=0;(function next(){if(i>=L.length||!ENRB){ENRB=false;m.textContent="Xong. Từ nào không có trong từ điển thì bạn tự thêm bằng nút ✎.";wlist();return}
+    m.textContent="Đang bổ sung "+(i+1)+"/"+L.length+"…";enrich(L[i]).then(function(){i++;if(i%10==0)wlist();setTimeout(next,350)})})()};
 $("w-en").onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();$("w-vi").focus()}};
 $("w-vi").onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();quickAdd()}};
 $("w-look").onclick=function(){var en=$("w-en").value.trim(),vi=$("w-vi").value.trim(),t=en||vi,m=$("w-msg");
@@ -497,14 +510,14 @@ function wlist(){
   $("w-n").textContent=S.words.length;
   var q=norm($("w-q").value),L=S.words.slice().reverse().filter(function(w){return(wf==="all"||wStat(w)===wf)&&(!q||norm(w.en).indexOf(q)>=0||norm(w.vi).indexOf(q)>=0)});
   var tag={"new":"Mới","learn":"Đang học","done":"Đã thuộc"};
-  $("w-list").innerHTML=L.length?L.slice(0,150).map(function(w){return '<div class="item"><div class="t"><b>'+esc(w.en)+'</b> '+(w.ipa?'<span class="mut">'+esc(w.ipa)+'</span> ':'')+'<span class="mut">· '+tag[wStat(w)]+'</span><div>'+esc(w.vi)+'</div></div><button class="x" data-ed="'+w.id+'" aria-label="Sửa">✎</button><button class="x" data-id="'+w.id+'" aria-label="Xoá">×</button></div>'}).join("")+(L.length>150?'<div class="mut">Hiện 150 từ đầu, hãy tìm để lọc.</div>':""):'<div class="mut">'+(S.words.length?"Không có từ phù hợp.":"Kho từ đang trống. Nhập từ ở trên để bắt đầu.")+'</div>';
+  $("w-list").innerHTML=L.length?L.slice(0,150).map(function(w){return '<div class="item"><div class="t"><b>'+esc(w.en)+'</b> '+(w.ipa?'<span class="mut">'+esc(w.ipa)+'</span> ':'')+'<span class="mut">· '+tag[wStat(w)]+'</span>'+(w.pos?' <span class="mut">('+esc(posVi(w.pos))+')</span>':'')+'<div>'+esc(w.vi)+'</div>'+(w.syn?'<div class="mut">≈ '+esc(w.syn)+'</div>':'')+'</div><button class="x" data-ed="'+w.id+'" aria-label="Sửa">✎</button><button class="x" data-id="'+w.id+'" aria-label="Xoá">×</button></div>'}).join("")+(L.length>150?'<div class="mut">Hiện 150 từ đầu, hãy tìm để lọc.</div>':""):'<div class="mut">'+(S.words.length?"Không có từ phù hợp.":"Kho từ đang trống. Nhập từ ở trên để bắt đầu.")+'</div>';
 }
 $("w-q").oninput=wlist;
 document.querySelector('#p-word .chips').onclick=function(ev){var f=ev.target.dataset.wf;if(!f)return;wf=f;Array.prototype.forEach.call(this.children,function(b){b.setAttribute("aria-pressed",b.dataset.wf===f)});wlist()};
 $("w-list").onclick=function(ev){var d=ev.target.dataset;
   if(d.id){S.words=S.words.filter(function(w){return String(w.id)!==d.id});save();wlist()}
-  else if(d.ed){var w=S.words.filter(function(x){return String(x.id)===d.ed})[0];if(!w)return;var row=ev.target.closest(".item");row.innerHTML='<div class="t stack" style="width:100%"><input data-k="en" value="'+esc(w.en)+'"><input data-k="vi" value="'+esc(w.vi)+'"><input data-k="ipa" value="'+esc(w.ipa||"")+'" placeholder="Phiên âm"><input data-k="ex" value="'+esc(w.ex||"")+'" placeholder="Câu ví dụ"><div class="row"><button data-sv="'+d.ed+'" style="flex:1">Lưu</button><button class="ghost" data-cx="1" style="flex:1">Huỷ</button></div></div>'}
-  else if(d.sv){var w2=S.words.filter(function(x){return String(x.id)===d.sv})[0];if(!w2)return;var box=ev.target.closest(".item");["en","vi","ipa","ex"].forEach(function(k){var v=box.querySelector('[data-k="'+k+'"]').value.trim();if(k!=="en"||v)w2[k]=v});save();wlist()}
+  else if(d.ed){var w=S.words.filter(function(x){return String(x.id)===d.ed})[0];if(!w)return;var row=ev.target.closest(".item");row.innerHTML='<div class="t stack" style="width:100%"><input data-k="en" value="'+esc(w.en)+'"><input data-k="vi" value="'+esc(w.vi)+'"><input data-k="ipa" value="'+esc(w.ipa||"")+'" placeholder="Phiên âm"><input data-k="ex" value="'+esc(w.ex||"")+'" placeholder="Câu ví dụ"><input data-k="pos" value="'+esc(w.pos||"")+'" placeholder="Từ loại (noun, verb...)"><input data-k="syn" value="'+esc(w.syn||"")+'" placeholder="Từ đồng nghĩa"><div class="row"><button data-sv="'+d.ed+'" style="flex:1">Lưu</button><button class="ghost" data-cx="1" style="flex:1">Huỷ</button></div></div>'}
+  else if(d.sv){var w2=S.words.filter(function(x){return String(x.id)===d.sv})[0];if(!w2)return;var box=ev.target.closest(".item");["en","vi","ipa","ex","pos","syn"].forEach(function(k){var v=box.querySelector('[data-k="'+k+'"]').value.trim();if(k!=="en"||v)w2[k]=v});save();wlist()}
   else if(d.cx){wlist()}};
 
 /* English: flashcards (ôn lặp lại ngắt quãng, có ôn lại ngay trong ngày) */
@@ -543,10 +556,10 @@ function showCard(){
   if(ty){
     if(!flipped){$("c-card").innerHTML='<div class="w">'+esc(w.vi)+'</div><div class="mut">Gõ từ tiếng Anh tương ứng (không cần dấu, không phân biệt hoa thường)</div><input id="c-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Nhập tiếng Anh..." style="margin-top:10px;text-align:center" value="'+esc(typedAns)+'"><div class="row" style="margin-top:8px;gap:6px"><button data-ty="chk" style="flex:2">Kiểm tra</button><button class="ghost" data-ty="hint" style="flex:1">Gợi ý</button><button class="ghost" data-ty="show" style="flex:1">Xem đáp án</button></div><div class="mut" id="c-hint" style="margin-top:6px"></div>';
       var inp=$("c-in");if(inp){inp.onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();doCheck()}};setTimeout(function(){try{inp.focus()}catch(e){}},50)}}
-    else{var ok=tres&&tres.ok;$("c-card").innerHTML='<div class="mut">'+esc(w.vi)+'</div><div class="w" style="color:'+(tres?(ok?"#15803d":"#b91c1c"):"inherit")+'">'+esc(w.en)+'</div>'+(tres?'<div class="mut">'+(ok?(tres.exact?"✅ Chính xác":"✅ Gần đúng (sai chính tả nhỏ)"):"❌ Bạn gõ: "+esc(typedAns))+'</div>':'')+(w.ipa?'<div class="mut">'+esc(w.ipa)+'</div>':'')+(w.ex?'<div class="ex">'+esc(w.ex)+'</div><div class="mut">'+esc(w.exvi)+'</div>':'')}
+    else{var ok=tres&&tres.ok;$("c-card").innerHTML='<div class="mut">'+esc(w.vi)+'</div><div class="w" style="color:'+(tres?(ok?"#15803d":"#b91c1c"):"inherit")+'">'+esc(w.en)+'</div>'+(tres?'<div class="mut">'+(ok?(tres.exact?"✅ Chính xác":"✅ Gần đúng (sai chính tả nhỏ)"):"❌ Bạn gõ: "+esc(typedAns))+'</div>':'')+(w.ipa?'<div class="mut">'+esc(w.ipa)+'</div>':'')+(w.pos?'<div class="mut"><b>'+esc(posVi(w.pos))+'</b></div>':'')+(w.syn?'<div class="mut">Đồng nghĩa: '+esc(w.syn)+'</div>':'')+(w.ex?'<div class="ex">'+esc(w.ex)+'</div><div class="mut">'+esc(w.exvi)+'</div>':'')}
   }
-  else if(!flipped){$("c-card").innerHTML='<div class="w">'+esc(en?w.en:w.vi)+'</div>'+(en&&w.ipa?'<div class="mut">'+esc(w.ipa)+'</div>':'')+'<div class="mut">Chạm để lật thẻ</div>'}
-  else{$("c-card").innerHTML='<div class="w">'+esc(en?w.vi:w.en)+'</div>'+(!en&&w.ipa?'<div class="mut">'+esc(w.ipa)+'</div>':'')+(w.ex?'<div class="ex">'+esc(w.ex)+'</div><div class="mut">'+esc(w.exvi)+'</div>':'')}
+  else if(!flipped){$("c-card").innerHTML='<div class="w">'+esc(en?w.en:w.vi)+'</div>'+(en&&w.ipa?'<div class="mut">'+esc(w.ipa)+'</div>':'')+(en&&w.pos?'<div class="mut">'+esc(posVi(w.pos))+'</div>':'')+'<div class="mut">Chạm để lật thẻ</div>'}
+  else{$("c-card").innerHTML='<div class="w">'+esc(en?w.vi:w.en)+'</div>'+(!en&&w.ipa?'<div class="mut">'+esc(w.ipa)+'</div>':'')+(w.pos?'<div class="mut"><b>'+esc(posVi(w.pos))+'</b></div>':'')+(w.syn?'<div class="mut">Đồng nghĩa: '+esc(w.syn)+'</div>':'')+(w.ex?'<div class="ex">'+esc(w.ex)+'</div><div class="mut">'+esc(w.exvi)+'</div>':'')}
   $("c-tools").hidden=false;
   if(flipped){var b=$("c-btns");b.innerHTML=[["again","Chưa nhớ"],["hard","Khó"],["good","Nhớ"],["easy","Dễ"]].map(function(r){var rec=ty&&tres&&((tres.ok&&r[0]==="good")||(!tres.ok&&r[0]==="again"));return '<button data-r="'+r[0]+'" class="'+(r[0]==="good"?"":"ghost")+'" style="flex:1;padding:10px 4px'+(rec?";outline:2px solid #F26B1D":"")+'">'+r[1]+'<div style="font-size:11px;font-weight:400;opacity:.8">'+fmtIv(sched(w,r[0]).ms)+'</div></button>'}).join("");b.hidden=false}
   else $("c-btns").hidden=true;

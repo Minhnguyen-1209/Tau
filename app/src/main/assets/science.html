@@ -206,9 +206,9 @@ var FORM=[
 ["ly", "Nhiệt học", "Phân bố Maxwell và nguyên lý phân bố đều năng lượng", "Bậc tự do i: mỗi bậc có năng lượng trung bình ½kT\nNăng lượng trung bình một phân tử: ε̄ = (i/2)kT\nVận tốc xác suất nhất: v_xs = √(2kT/m₀)\nVận tốc trung bình: v̄ = √(8kT/(πm₀))\nCăn quân phương: v_rms = √(3kT/m₀)\nThứ tự: v_xs < v̄ < v_rms  (tỉ lệ 1 : 1,13 : 1,22)\nQuãng đường tự do trung bình: λ = 1/(√2·π·d²·n₀)\nÁp suất khí quyển theo độ cao: p = p₀·e^(−Mgh/(RT))\n▸ Áp dụng: so sánh tốc độ phân tử các khí khác nhau, giải thích khí nhẹ thoát khỏi khí quyển, mức độ phổ biến của tốc độ.\n▸ Lưu ý: ở cùng nhiệt độ mọi khí có cùng động năng trung bình nhưng khí nhẹ có tốc độ lớn hơn; các công thức này là thống kê cho số lớn phân tử, không áp dụng cho một phân tử riêng lẻ; ở nhiệt độ thấp bậc tự do dao động bị đóng băng nên i nhỏ hơn."]];
 var CAT=0,tmpCat=0;
 
-function tabs(){return '<div class="seg">'+['Ghi chú','Công thức'].map(function(n,i){return '<button class="'+(i==tab?'on':'')+'" onclick="goTab('+i+')">'+n+'</button>'}).join('')+'</div>'}
+function tabs(){return '<div class="seg">'+['Ghi chú','Công thức','Thẻ nhớ'].map(function(n,i){return '<button class="'+(i==tab?'on':'')+'" onclick="goTab('+i+')">'+n+'</button>'}).join('')+'</div>'}
 function goTab(i){tab=i;view='list';cur=null;draw()}
-function draw(){if(view=='edit'){editor();return}A.innerHTML=tabs()+'<div id="v"></div>';tab==0?list():lib()}
+function draw(){if(view=='edit'){editor();return}A.innerHTML=tabs()+'<div id="v"></div>';tab==0?list():tab==1?lib():fcv()}
 
 /* ---------- Danh sách ghi chú ---------- */
 function list(){var h='<div class="stk"><div class="row1"><input id="sq" placeholder="Tìm trong ghi chú..." oninput="q=this.value;renderList()" value="'+esc(q)+'"></div><div class="chips sc2">'+[['all','Tất cả'],['toan','Toán'],['ly','Vật lý'],['khac','Khác']].map(function(c){return '<span class="'+(filt==c[0]?'on':'')+'" onclick="filt=\''+c[0]+'\';draw()">'+c[1]+'</span>'}).join('')+'</div></div><div class="card" id="nl"></div><button class="fab" onclick="newNote()" aria-label="Ghi chú mới">+</button>';$('v').innerHTML=h;renderList()}
@@ -284,5 +284,26 @@ function libList(){var t=lq.toLowerCase(),h='',n=0;FORM.forEach(function(f,i){if
 $('ll').innerHTML=h||'<div class="card mut">Không tìm thấy công thức.</div>'}
 function fromLib(i){var f=FORM[i];filt=f[0];newNote(f[0],f[2],f[3]);cur.topic=f[1];tab=0}
 function cp(i){var t=FORM[i][3],b=$('cp'+i);function ok(){b.textContent='Đã sao chép'}try{navigator.clipboard.writeText(t).then(ok,function(){fb()})}catch(e){fb()}function fb(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){b.textContent='Không sao chép được'}a.remove()}}
+/* ---------- Thẻ nhớ công thức (ôn lặp lại ngắt quãng) ---------- */
+var FCS={},fcf='all',fcSide=false,fcCur=null,FC_GAP=[0,1,3,7,14,30,60];
+try{FCS=JSON.parse(localStorage.getItem('tau_fc')||'{}')}catch(e){}
+function fcSave(){try{localStorage.setItem('tau_fc',JSON.stringify(FCS))}catch(e){}}
+function fcDeck(){return FORM.filter(function(f){return fcf=='all'||f[0]==fcf})}
+function fcPick(){var now=Date.now(),D=fcDeck(),due=[],nw=[];D.forEach(function(f){var st=FCS[f[2]];if(!st)nw.push(f);else if(st.due<=now)due.push(f)});
+ due.sort(function(a,b){return FCS[a[2]].due-FCS[b[2]].due});
+ if(due.length)return due[0];if(nw.length)return nw[Math.floor(Math.random()*nw.length)];return null}
+function fcv(){var D=fcDeck(),now=Date.now(),n=0,du=0,dn=0;D.forEach(function(f){var st=FCS[f[2]];if(!st)n++;else{if(st.due<=now)du++;if(st.box>=3)dn++}});
+ fcCur=fcPick();fcSide=false;
+ var h='<div class="chips sc2" style="margin:8px 0">'+[['all','Tất cả'],['toan','Toán'],['ly','Vật lý']].map(function(c){return '<span class="'+(fcf==c[0]?'on':'')+'" onclick="fcf=\''+c[0]+'\';fcv()">'+c[1]+'</span>'}).join('')+'</div>';
+ h+='<div class="mut" style="text-align:center;margin-bottom:8px">Cần ôn: '+du+' · Mới: '+n+' · Đã thuộc: '+dn+' / '+D.length+'</div><div id="fcb"></div>';
+ $('v').innerHTML=h;fcShow()}
+function fcShow(){var b=$('fcb');if(!fcCur){b.innerHTML='<div class="card" style="text-align:center"><div style="font-size:22px;font-weight:800">Xong rồi 🎉</div><div class="mut">Không còn thẻ cần ôn lúc này. Quay lại sau nhé.</div></div>';return}
+ var f=fcCur,st=FCS[f[2]];
+ if(!fcSide)b.innerHTML='<div class="card" onclick="fcFlip()" style="text-align:center;padding:34px 16px;cursor:pointer"><span class="bd '+f[0]+'">'+SUBJ[f[0]]+' · '+esc(f[1])+'</span><div style="font-size:20px;font-weight:800;margin:18px 0 10px">'+esc(f[2])+'</div><div class="mut">Nhớ công thức rồi chạm để lật thẻ</div></div>';
+ else b.innerHTML='<div class="card"><div style="text-align:center;font-weight:800;margin-bottom:8px">'+esc(f[2])+'</div><div class="fm" style="white-space:pre-wrap;max-height:48vh;overflow:auto">'+esc(f[3])+'</div></div><div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="b g" style="flex:1" onclick="fcRate(0)">Chưa nhớ</button><button class="b g" style="flex:1" onclick="fcRate(1)">Khó</button><button class="b" style="flex:1" onclick="fcRate(2)">Nhớ</button></div>'}
+function fcFlip(){fcSide=true;fcShow()}
+function fcRate(r){var f=fcCur,k=f[2],st=FCS[k]||{box:0,due:0},now=Date.now();
+ if(r==0){st.box=0;st.due=now+10*60000}else if(r==1){st.due=now+Math.max(FC_GAP[st.box],.5)*864e5*.5}else{st.box=Math.min(st.box+1,FC_GAP.length-1);st.due=now+FC_GAP[st.box]*864e5}
+ FCS[k]=st;fcSave();fcv()}
 draw();
 </script></body></html>
