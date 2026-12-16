@@ -77,8 +77,11 @@ canvas{border-radius:16px}
 <script>
 var A=document.getElementById('app'),sub=0,wk=null,dev=null,timer=null;
 function $(i){return document.getElementById(i)}
-function ls(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
-function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+/* Cảm xúc dùng chung với Trang chủ: lưu ở phía ứng dụng (mood_all), không riêng trong trang này */
+function ls(k,d){if(k=='tau_mood'&&window.TauApp&&TauApp.moodGet){try{var m=JSON.parse(TauApp.moodGet()||'{}');if(!Object.keys(m).length){var lo=localStorage.getItem('tau_mood');if(lo){m=JSON.parse(lo);TauApp.moodSet(JSON.stringify(m))}}return m}catch(e){return d}}
+try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function sv(k,v){if(k=='tau_mood'&&window.TauApp&&TauApp.moodSet){try{TauApp.moodSet(JSON.stringify(v))}catch(e){}return}
+try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function key(d){var y=d.getFullYear(),m=d.getMonth()+1,n=d.getDate();return ''+y+(m<10?'0':'')+m+(n<10?'0':'')+n}
 function dayOff(i){var d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-i);return d}
 function fm(ms){var m=Math.round(ms/60000);return m>=60?Math.floor(m/60)+'h '+(m%60)+'p':m+'p'}

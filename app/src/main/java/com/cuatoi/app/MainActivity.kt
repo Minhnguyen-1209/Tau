@@ -220,6 +220,18 @@ class MainActivity : Activity() {
     /* ---------- Cầu nối cho tab Bản thân ---------- */
     inner class Bridge2 {
         @JavascriptInterface
+        fun moodGet(): String = Store.p(applicationContext).getString("mood_all", "{}") ?: "{}"
+
+        @JavascriptInterface
+        fun moodSet(j: String) {
+            try {
+                JSONObject(j)
+                Store.p(applicationContext).edit().putString("mood_all", j).apply()
+            } catch (e: Exception) {
+            }
+        }
+
+        @JavascriptInterface
         fun profJson(): String = Store.p(applicationContext).getString("prof", "{}") ?: "{}"
 
         @JavascriptInterface
@@ -761,12 +773,11 @@ class MainActivity : Activity() {
         Store.p(this).edit().putString("tasks", a.toString()).apply()
     }
 
-    /** Điểm tự đánh giá hôm nay: "cơ thể,tinh thần" (1-5) hoặc null. */
-    private fun checkin(day: String): IntArray? {
-        val v = Store.p(this).getString("chk_$day", null) ?: return null
-        val p = v.split(",")
-        return if (p.size == 2) intArrayOf(p[0].toIntOrNull() ?: 0, p[1].toIntOrNull() ?: 0) else null
-    }
+    /** Cảm xúc từng ngày, dùng chung với tab Bản thân (cùng một nơi lưu: pref mood_all). */
+    private fun moodAll(): JSONObject = try { JSONObject(Store.p(this).getString("mood_all", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+    private fun moodScore(m: JSONObject?): Int =
+        if (m == null || !m.has("v")) -1 else Math.round((m.optDouble("v") + m.optDouble("e") + (100 - m.optDouble("z")) + m.optDouble("s")) / 4).toInt()
+    private fun moodLevel(sc: Int) = if (sc >= 75) "tốt" else if (sc >= 55) "ổn" else if (sc >= 40) "hơi thấp" else "thấp"
 
     private fun focusStats(): Pair<Long, Int> {
         val t0 = T.dayStart(System.currentTimeMillis())
@@ -978,56 +989,58 @@ class MainActivity : Activity() {
             ll.addView(c)
         }
 
-        // Hỏi thăm sức khoẻ
+        // Hỏi thăm cảm xúc: cùng dữ liệu với tab Bản thân, chỉ hỏi một lần mỗi ngày
         val cc = card()
-        cc.addView(tv("💚 Hôm nay bạn thế nào?", 16f, true))
-        val cur = checkin(todayKey)
-        val faces = arrayOf("😫", "😕", "😐", "🙂", "😄")
-        val words = arrayOf("rất kém", "hơi kém", "bình thường", "khá tốt", "rất tốt")
-        for (kind in 0..1) {
-            cc.addView(tv(if (kind == 0) "Sức khoẻ cơ thể" else "Tinh thần", 12f, false, mut).also { it.setPadding(0, dp(10), 0, dp(4)) })
-            val row = LinearLayout(this)
-            for (n in 1..5) {
-                val sel = cur != null && cur[kind] == n
-                val b = Button(this)
-                b.text = faces[n - 1]
-                b.textSize = 20f
-                b.stateListAnimator = null
-                b.minHeight = 0; b.minimumHeight = 0; b.minWidth = 0; b.minimumWidth = 0
-                b.setPadding(0, dp(8), 0, dp(8))
-                val bg = GradientDrawable()
-                bg.cornerRadius = dp(14).toFloat()
-                bg.setColor(if (sel) Color.parseColor("#FFD9BD") else Color.parseColor("#F4EAE2"))
-                if (sel) bg.setStroke(dp(2), orange)
-                b.background = bg
-                b.setOnClickListener {
-                    val c0 = cur ?: intArrayOf(0, 0)
-                    c0[kind] = n
-                    Store.p(this).edit().putString("chk_$todayKey", "${c0[0]},${c0[1]}").apply()
-                    buildHome()
-                }
-                val lp = LinearLayout.LayoutParams(0, -2, 1f)
-                lp.rightMargin = if (n < 5) dp(6) else 0
-                row.addView(b, lp)
+        val all = moodAll()
+        val cur = moodScore(all.optJSONObject(todayKey))
+        val head = LinearLayout(this)
+        head.gravity = Gravity.CENTER_VERTICAL
+        head.addView(tv("💚 Hôm nay bạn thấy thế nào?", 16f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val more = tv("Chi tiết ›", 12f, true, deep)
+        more.setOnClickListener { showTab(5) }
+        head.addView(more)
+        cc.addView(head)
+        val faces = arrayOf("😣" to 15, "😕" to 35, "😐" to 55, "🙂" to 75, "😄" to 95)
+        val row = LinearLayout(this)
+        row.setPadding(0, dp(10), 0, 0)
+        for ((n, f) in faces.withIndex()) {
+            val sel = cur >= 0 && Math.abs(cur - f.second) <= 10
+            val b = Button(this)
+            b.text = f.first
+            b.textSize = 22f
+            b.stateListAnimator = null
+            b.minHeight = 0; b.minimumHeight = 0; b.minWidth = 0; b.minimumWidth = 0
+            b.setPadding(0, dp(8), 0, dp(8))
+            val bg = GradientDrawable()
+            bg.cornerRadius = dp(14).toFloat()
+            bg.setColor(if (sel) Color.parseColor("#FFD9BD") else Color.parseColor("#F4EAE2"))
+            if (sel) bg.setStroke(dp(2), orange)
+            b.background = bg
+            b.setOnClickListener {
+                val o = all.optJSONObject(todayKey) ?: JSONObject().put("c", JSONArray()).put("n", "")
+                o.put("v", f.second).put("e", f.second).put("s", f.second).put("z", 100 - f.second)
+                all.put(todayKey, o)
+                Store.p(this).edit().putString("mood_all", all.toString()).apply()
+                _wellWeb?.evaluateJavascript("try{draw()}catch(e){}", null)
+                buildHome()
             }
-            cc.addView(row)
+            val lp = LinearLayout.LayoutParams(0, -2, 1f)
+            lp.rightMargin = if (n < 4) dp(6) else 0
+            row.addView(b, lp)
         }
-        // Nhận xét ngắn và xu hướng 7 ngày
+        cc.addView(row)
         var sum = 0; var cnt = 0
-        for (d in 0..6) { val x = checkin(T.key(T.addDays(T.dayStart(now), -d))); if (x != null && x[0] > 0 && x[1] > 0) { sum += x[0] + x[1]; cnt += 2 } }
-        val verdict = if (cur == null || cur[0] == 0 || cur[1] == 0) "Chọn cả hai mục để Tau đánh giá hôm nay."
-        else {
-            val avg = (cur[0] + cur[1]) / 2.0
-            "Hôm nay: cơ thể ${words[cur[0] - 1]}, tinh thần ${words[cur[1] - 1]}. " + when {
-                avg >= 4 -> "Một ngày khoẻ, cứ giữ nhịp."
-                avg >= 3 -> "Ổn. Nhớ uống nước và nghỉ giữa giờ."
-                else -> "Hơi mệt. Hãy nghỉ sớm, giảm việc nặng và nói chuyện với ai đó bạn tin."
-            }
+        for (d in 0..6) { val sc = moodScore(all.optJSONObject(T.key(T.addDays(T.dayStart(now), -d)))); if (sc >= 0) { sum += sc; cnt++ } }
+        val verdict = if (cur < 0) "Chạm một khuôn mặt, mất 2 giây."
+        else "Điểm hôm nay: $cur/100 (${moodLevel(cur)}). " + when {
+            cur >= 75 -> "Một ngày tốt, cứ giữ nhịp."
+            cur >= 55 -> "Ổn. Nhớ uống nước và nghỉ giữa giờ."
+            else -> "Hơi mệt. Hãy nghỉ sớm, giảm việc nặng và nói chuyện với người bạn tin."
         }
         val vt = tv(verdict, 13f, false, deep)
         vt.setPadding(0, dp(10), 0, 0)
         cc.addView(vt)
-        if (cnt >= 4) cc.addView(tv("Trung bình 7 ngày: " + String.format(java.util.Locale.US, "%.1f", sum.toDouble() / cnt) + "/5", 12f, false, mut))
+        if (cnt >= 3) cc.addView(tv("Trung bình 7 ngày: ${sum / cnt}/100 · chấm chi tiết ở tab Bản thân", 12f, false, mut))
         ll.addView(cc)
     }
 
