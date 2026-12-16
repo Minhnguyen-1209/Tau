@@ -131,8 +131,35 @@ class MainActivity : Activity() {
     private lateinit var lTime: LinearLayout
     private lateinit var lFocus: LinearLayout
     private lateinit var lHealth: LinearLayout
-    private lateinit var web: WebView
-    private lateinit var gameWeb: WebView
+    // Các trang web dựng khi cần và được giải phóng sau một lúc không dùng, để đỡ lag và đỡ tốn RAM.
+    private var _web: WebView? = null
+    private var _gameWeb: WebView? = null
+    private var _wellWeb: WebView? = null
+    private var _sciWeb: WebView? = null
+    private var gameInitTab = "g"
+    private fun mount(w: WebView): WebView {
+        contentF?.addView(w, FrameLayout.LayoutParams(-1, -1))
+        return w
+    }
+    private val web: WebView get() = _web ?: mount(makeWeb()).also { _web = it }
+    private val gameWeb: WebView get() = _gameWeb ?: mount(makeGames()).also { _gameWeb = it }
+    private val wellWeb: WebView get() = _wellWeb ?: mount(makeWell()).also { _wellWeb = it }
+    private val sciWeb: WebView get() = _sciWeb ?: mount(makeSci()).also { _sciWeb = it }
+    private fun dropWeb(w: WebView?) {
+        if (w == null) return
+        try {
+            (w.parent as? android.view.ViewGroup)?.removeView(w)
+            w.loadUrl("about:blank")
+            w.destroy()
+        } catch (e: Exception) {}
+    }
+    /** Huỷ các trang web không đang xem. Gọi sau khi rời trang một lúc và khi Tau ra nền. */
+    private fun releaseIdleWebs() {
+        if (tab != 3 && tab != 7) { dropWeb(_web); _web = null }
+        if (tab != 4) { dropWeb(_gameWeb); _gameWeb = null }
+        if (tab != 5) { dropWeb(_wellWeb); _wellWeb = null }
+        if (tab != 6) { dropWeb(_sciWeb); _sciWeb = null }
+    }
     private lateinit var sDown: ScrollView
     private lateinit var sSet: ScrollView
     private lateinit var lSet: LinearLayout
@@ -142,15 +169,13 @@ class MainActivity : Activity() {
     private var dlType = 0
     private var dlSort = 0
     private val chrome = ArrayList<View>()
-    private lateinit var wellWeb: WebView
-    private lateinit var sciWeb: WebView
     private var selDay = 0L
     private lateinit var navItems: Array<TextView>
     private var tab = 0
     private var webMode = "life"
     private var stopBtn: Button? = null
     private fun applyWebMode() {
-        try { web.evaluateJavascript("window.setMode&&setMode('$webMode')", null) } catch (e: Exception) {}
+        try { _web?.evaluateJavascript("window.setMode&&setMode('$webMode')", null) } catch (e: Exception) {}
     }
     private var timeMode = 0
     private var gen = 0
@@ -528,6 +553,7 @@ class MainActivity : Activity() {
         val html = assets.open("games.html").bufferedReader().use { it.readText() }
             .replace("<script src=\"pet.js\"></script>", "<script>" + pet + "</script>")
             .replace("<script src=\"games2.js\"></script>", "<script>" + g2 + "</script>")
+            .replace("<head>", "<head><script>try{localStorage.setItem('tau_gtab','" + gameInitTab + "')}catch(e){}</script>")
         w.loadDataWithBaseURL("https://tau.app/games/", html, "text/html", "utf-8", null)
     }
 
@@ -549,14 +575,8 @@ class MainActivity : Activity() {
         super.onStop()
         if (webReleased) return
         webReleased = true
-        for (w in listOf(web, gameWeb, wellWeb, sciWeb)) {
-            try {
-                (w.parent as? android.view.ViewGroup)?.removeView(w)
-                w.loadUrl("about:blank")
-                w.destroy()
-            } catch (e: Exception) {
-            }
-        }
+        for (w in listOf(_web, _gameWeb, _wellWeb, _sciWeb)) dropWeb(w)
+        _web = null; _gameWeb = null; _wellWeb = null; _sciWeb = null
         // Bỏ luôn danh sách app cùng biểu tượng (rất nặng) và các màn hình đã dựng; mở lại sẽ dựng lại.
         apps = emptyList()
         appMap = emptyMap()
@@ -575,15 +595,6 @@ class MainActivity : Activity() {
         webReleased = false
         loadApps()
         refresh()
-        val c = contentF ?: return
-        web = makeWeb()
-        c.addView(web, FrameLayout.LayoutParams(-1, -1))
-        gameWeb = makeGames()
-        c.addView(gameWeb, FrameLayout.LayoutParams(-1, -1))
-        wellWeb = makeWell()
-        c.addView(wellWeb, FrameLayout.LayoutParams(-1, -1))
-        sciWeb = makeSci()
-        c.addView(sciWeb, FrameLayout.LayoutParams(-1, -1))
         showTab(tab)
     }
 
@@ -677,7 +688,6 @@ class MainActivity : Activity() {
         val p9 = scrollPage()
         sProf = p9.first
         lProf = p9.second
-        web = makeWeb()
         content.addView(sHome, FrameLayout.LayoutParams(-1, -1))
         content.addView(sMenu, FrameLayout.LayoutParams(-1, -1))
         content.addView(sStick, FrameLayout.LayoutParams(-1, -1))
@@ -687,13 +697,6 @@ class MainActivity : Activity() {
         content.addView(sHealth, FrameLayout.LayoutParams(-1, -1))
         content.addView(sDown, FrameLayout.LayoutParams(-1, -1))
         content.addView(sSet, FrameLayout.LayoutParams(-1, -1))
-        content.addView(web, FrameLayout.LayoutParams(-1, -1))
-        gameWeb = makeGames()
-        content.addView(gameWeb, FrameLayout.LayoutParams(-1, -1))
-        wellWeb = makeWell()
-        content.addView(wellWeb, FrameLayout.LayoutParams(-1, -1))
-        sciWeb = makeSci()
-        content.addView(sciWeb, FrameLayout.LayoutParams(-1, -1))
 
         val nav = LinearLayout(this)
         nav.setBackgroundColor(Color.WHITE)
@@ -2101,8 +2104,10 @@ class MainActivity : Activity() {
 
     private fun ovl(i: Int) = i == 8 || i == 9 || i == 15
     private fun grpOf(i: Int) = when (i) { 10, 0, 2 -> 0; 1 -> 1; else -> 2 }
+    private val idleRelease = Runnable { releaseIdleWebs() }
     private fun openGames(t: String) {
-        try { gameWeb.evaluateJavascript("window.tauSetTab&&tauSetTab('" + t + "')", null) } catch (_: Throwable) {}
+        gameInitTab = t
+        try { _gameWeb?.evaluateJavascript("window.tauSetTab&&tauSetTab('" + t + "')", null) } catch (_: Throwable) {}
         showTab(4)
     }
 
@@ -2115,7 +2120,7 @@ class MainActivity : Activity() {
             if (tab == i) showTab(10)
             return
         }
-        if (i != 4 && chrome.isNotEmpty() && chrome[0].visibility == View.GONE) { GameBridge().fullscreen(false); gameWeb.evaluateJavascript("window.exitFs&&exitFs()", null) }
+        if (i != 4 && chrome.isNotEmpty() && chrome[0].visibility == View.GONE) { GameBridge().fullscreen(false); _gameWeb?.evaluateJavascript("window.exitFs&&exitFs()", null) }
         if (ovl(i) && !ovl(tab)) prevTab = tab
         tab = i
         val g = if (ovl(i)) grpOf(prevTab) else grpOf(i)
@@ -2128,15 +2133,14 @@ class MainActivity : Activity() {
         sFocus.visibility = if (i == 1) View.VISIBLE else View.GONE
         sHealth.visibility = if (i == 2) View.VISIBLE else View.GONE
         sDown.visibility = if (i == 8) View.VISIBLE else View.GONE
-        web.visibility = if (i == 3 || i == 7) View.VISIBLE else View.GONE
-        if (i == 3 || i == 7) webMode = if (i == 7) "eng" else "life"
+        if (i == 3 || i == 7) { webMode = if (i == 7) "eng" else "life"; web.visibility = View.VISIBLE } else _web?.visibility = View.GONE
         applyWebMode()
-        gameWeb.visibility = if (i == 4) View.VISIBLE else View.GONE
-        // Trang ẩn thì dừng hẳn WebView (animation, timer, render) để đỡ tốn pin và mượt hơn
-        if (i == 4) gameWeb.onResume() else gameWeb.onPause()
-        if (i == 6) sciWeb.onResume() else sciWeb.onPause()
-        wellWeb.visibility = if (i == 5) View.VISIBLE else View.GONE
-        sciWeb.visibility = if (i == 6) View.VISIBLE else View.GONE
+        // Trang ẩn thì dừng WebView (animation, timer, render); lâu không dùng thì huỷ hẳn
+        if (i == 4) { gameWeb.visibility = View.VISIBLE; gameWeb.onResume() } else { _gameWeb?.visibility = View.GONE; _gameWeb?.onPause() }
+        if (i == 6) { sciWeb.visibility = View.VISIBLE; sciWeb.onResume() } else { _sciWeb?.visibility = View.GONE; _sciWeb?.onPause() }
+        if (i == 5) wellWeb.visibility = View.VISIBLE else _wellWeb?.visibility = View.GONE
+        h.removeCallbacks(idleRelease)
+        h.postDelayed(idleRelease, 60000L)
         if (i == 5) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         subRow.removeAllViews()
         val back = if (ovl(i)) prevTab else parentOf(i)
@@ -3416,7 +3420,7 @@ class MainActivity : Activity() {
             val ww = o.getDouble("w")
             val bmiTxt = if (hh > 0 && ww > 0) String.format(" BMI %.1f.", ww / ((hh / 100) * (hh / 100))) else ""
             Toast.makeText(this, "Đã lưu.$bmiTxt Lời khuyên ở tab Bản thân đã cập nhật.", Toast.LENGTH_LONG).show()
-            wellWeb.evaluateJavascript("try{draw()}catch(e){}", null)
+            _wellWeb?.evaluateJavascript("try{draw()}catch(e){}", null)
             folds["Thông tin cá nhân"] = false
             buildProfile()
         })
