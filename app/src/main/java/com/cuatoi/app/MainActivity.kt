@@ -701,6 +701,9 @@ class MainActivity : Activity() {
         sProf = p9.first
         lProf = p9.second
         content.addView(sHome, FrameLayout.LayoutParams(-1, -1))
+        fx = WeatherFx(this)
+        fx.visibility = View.GONE
+        content.addView(fx, FrameLayout.LayoutParams(-1, -1))
         content.addView(sMenu, FrameLayout.LayoutParams(-1, -1))
         content.addView(sStick, FrameLayout.LayoutParams(-1, -1))
         content.addView(sProf, FrameLayout.LayoutParams(-1, -1))
@@ -743,6 +746,36 @@ class MainActivity : Activity() {
 
     /* ---------- Tau 2.0: Trang chủ, Cuộc sống, Nhãn dán, Hồ sơ ---------- */
     private lateinit var sHome: ScrollView
+    private lateinit var fx: WeatherFx
+    private var wxChip: TextView? = null
+
+    /** Hiệu ứng thời tiết trên trang chủ: theo cài đặt, hoặc tự động theo thành phố (Open-Meteo). */
+    private fun applyFx() {
+        val sp = Store.p(this)
+        val m = sp.getString("wx_mode", "auto") ?: "auto"
+        if (tab != 10 || m == "off") { fx.visibility = View.GONE; fx.mode = "off"; wxChip?.visibility = View.GONE; return }
+        fx.visibility = View.VISIBLE
+        if (m != "auto") { fx.mode = m; wxChip?.visibility = View.GONE; return }
+        val hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val city = sp.getString("wx_city", "Hà Nội") ?: "Hà Nội"
+        val c0 = try { JSONObject(sp.getString("wx_cache", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+        fx.mode = if (c0.optString("q") == city && c0.has("mode")) c0.optString("mode") else if (hr in 6..17) "sun" else "stars"
+        showChip(c0, city)
+        Thread {
+            val o = WeatherFx.fetch(this, city)
+            runOnUiThread {
+                if (o != null && tab == 10 && (Store.p(this).getString("wx_mode", "auto") == "auto")) { fx.mode = o.optString("mode"); showChip(o, city) }
+            }
+        }.start()
+    }
+
+    private fun showChip(o: JSONObject, city: String) {
+        val c = wxChip ?: return
+        if (!o.has("temp") || o.optString("q") != city) { c.visibility = View.GONE; return }
+        val ic = when (o.optString("mode")) { "sun" -> "☀"; "stars" -> "🌙"; "rain" -> "🌧"; "snow" -> "❄"; else -> "☁" }
+        c.text = "$ic ${o.optInt("temp")}°C ${o.optString("city")}"
+        c.visibility = View.VISIBLE
+    }
     private lateinit var lHome: LinearLayout
     private lateinit var sMenu: ScrollView
     private lateinit var lMenu: LinearLayout
@@ -1040,7 +1073,6 @@ class MainActivity : Activity() {
         val vt = tv(verdict, 13f, false, deep)
         vt.setPadding(0, dp(10), 0, 0)
         cc.addView(vt)
-        if (cnt >= 3) cc.addView(tv("Trung bình 7 ngày: ${sum / cnt}/100 · chấm chi tiết ở tab Bản thân", 12f, false, mut))
         ll.addView(cc)
     }
 
@@ -1078,7 +1110,7 @@ class MainActivity : Activity() {
         if (open.length() == 0) {
             oc.addView(tv("Không còn việc nào đang chờ. Thêm việc cần nhớ trong Ghi chú.", 13f, false, mut))
         } else {
-            for (i in 0 until minOf(open.length(), 4)) {
+            for (i in 0 until minOf(open.length(), 3)) {
                 val o = open.getJSONObject(i)
                 val w = o.optLong("w")
                 val row = LinearLayout(this)
@@ -1094,7 +1126,7 @@ class MainActivity : Activity() {
                 lp.topMargin = dp(8)
                 oc.addView(row, lp)
             }
-            if (open.length() > 4) oc.addView(tv("và ${open.length() - 4} việc khác…", 12f, false, mut))
+            if (open.length() > 3) oc.addView(tv("và ${open.length() - 3} việc khác…", 12f, false, mut))
         }
         oc.setOnClickListener { go() }
         ll.addView(oc)
@@ -1114,14 +1146,8 @@ class MainActivity : Activity() {
             val bl = LinearLayout.LayoutParams(-1, dp(8))
             bl.topMargin = dp(10)
             gc.addView(bar, bl)
-            for (i in 0 until minOf(goals.length(), 5)) {
-                val o = goals.getJSONObject(i)
-                val d = o.optBoolean("d")
-                val t = tv((if (d) "✓  " else "○  ") + o.optString("t"), 14f, false, if (d) mut else Color.parseColor("#573D2D"))
-                if (d) t.paintFlags = t.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
-                t.setPadding(0, dp(6), 0, 0)
-                gc.addView(t)
-            }
+            val nx = (0 until goals.length()).map { goals.getJSONObject(it) }.firstOrNull { !it.optBoolean("d") }
+            gc.addView(tv(if (nx == null) "Xong hết rồi, tuyệt!" else "Tiếp theo: " + nx.optString("t"), 13f, false, mut).also { it.setPadding(0, dp(8), 0, 0) })
         }
         gc.setOnClickListener { go() }
         ll.addView(gc)
@@ -1132,14 +1158,12 @@ class MainActivity : Activity() {
         if (rec.length() == 0) {
             nc.addView(tv("Chưa có ghi chú nào.", 13f, false, mut))
         } else {
-            for (i in 0 until rec.length()) {
+            for (i in 0 until minOf(rec.length(), 2)) {
                 val o = rec.getJSONObject(i)
                 val col = LinearLayout(this)
                 col.orientation = LinearLayout.VERTICAL
                 col.setPadding(0, dp(8), 0, 0)
                 col.addView(tv(o.optString("t"), 14f, true))
-                val b = o.optString("b")
-                if (b.isNotEmpty()) col.addView(tv(b, 12f, false, mut))
                 nc.addView(col)
             }
         }
@@ -1154,8 +1178,18 @@ class MainActivity : Activity() {
         ttl.setPadding(0, dp(8), 0, 0)
         ll.addView(ttl)
         val dt = tv(java.text.SimpleDateFormat("EEEE, d 'tháng' M", java.util.Locale("vi")).format(java.util.Date()), 13f, false, mut)
-        dt.setPadding(0, 0, 0, dp(10))
-        ll.addView(dt)
+        val dtRow = LinearLayout(this)
+        dtRow.gravity = Gravity.CENTER_VERTICAL
+        dtRow.setPadding(0, 0, 0, dp(12))
+        dtRow.addView(dt, LinearLayout.LayoutParams(0, -2, 1f))
+        val chip = tv("", 12f, true, deep)
+        chip.setPadding(dp(10), dp(4), dp(10), dp(4))
+        val cg = GradientDrawable(); cg.setColor(Color.parseColor("#F8E7D7")); cg.cornerRadius = dp(12).toFloat()
+        chip.background = cg
+        chip.visibility = View.GONE
+        wxChip = chip
+        dtRow.addView(chip)
+        ll.addView(dtRow)
 
         val u = card()
         val ug = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#E98242"), Color.parseColor("#D96D30")))
@@ -1859,7 +1893,7 @@ class MainActivity : Activity() {
         hb.addView(btn("Cỡ nhãn dán khi hiện: ${Store.p(this).getInt("st_big", 170)}") {
             askSec("Cỡ nhãn dán khi hiện (80 đến 320)", Store.p(this).getInt("st_big", 170), 80, 320) { Store.p(this).edit().putInt("st_big", it).apply(); buildStickers() }
         })
-        hb.addView(tv("Muốn đổi chỗ nhãn dán: khi nó đang hiện ra, kéo thẳng nhãn dán tới chỗ mới, vị trí sẽ được nhớ. Chạm nhanh nút ✿ để hiện nhãn dán ngẫu nhiên, giữ rồi lướt lên để chọn 1 trong 5.", 12f, false, mut))
+        hb.addView(tv("Muốn đổi chỗ nhãn dán: khi nó đang hiện ra, kéo thẳng nhãn dán tới chỗ mới, vị trí sẽ được nhớ. Chạm nhanh nút ✿ để hiện nhãn dán ngẫu nhiên, giữ rồi lướt lên để chọn 1 trong 5, giữ yên khoảng 1 giây rưỡi để mở thẳng Tau.", 12f, false, mut))
         hb.addView(btn("Thử ngay ô 1") {
             val f1 = stSlots()[0]
             if (f1.isEmpty()) Toast.makeText(this, "Ô 1 đang trống.", Toast.LENGTH_SHORT).show() else showEmote(f1)
@@ -2140,6 +2174,7 @@ class MainActivity : Activity() {
         sSet.visibility = if (i == 9) View.VISIBLE else View.GONE
         sProf.visibility = if (i == 15) View.VISIBLE else View.GONE
         sHome.visibility = if (i == 10) View.VISIBLE else View.GONE
+        applyFx()
         sMenu.visibility = if (i == 11 || i == 12 || i == 13) View.VISIBLE else View.GONE
         sStick.visibility = if (i == 14) View.VISIBLE else View.GONE
         sTime.visibility = if (i == 0) View.VISIBLE else View.GONE
@@ -3458,6 +3493,36 @@ class MainActivity : Activity() {
         alm.addView(btn("Thử ngay") { Notif.alarm(this, 4999, "Thử nhắc việc", "Đây là thông báo toàn màn hình của Tau.") })
         alm.addView(tv("Muốn hiện được khi đang dùng app khác hoặc khoá màn hình, hãy cấp quyền \"Hiển thị trên các ứng dụng khác\" và cho phép \"Thông báo toàn màn hình\" trong cài đặt app Tau.", 12f, false, mut))
         ll.addView(alm)
+        val wc = card()
+        wc.addView(tv("Hiệu ứng thời tiết", 15f, true))
+        wc.addView(tv("Mưa, tuyết, nắng, mây, sao nhẹ nhàng phía sau trang chủ. \"Tự động\" lấy thời tiết thật theo thành phố (cần mạng, không cần quyền vị trí).", 12f, false, mut))
+        val wcur = Store.p(this).getString("wx_mode", "auto") ?: "auto"
+        val wopts = listOf("off" to "Tắt", "auto" to "Tự động", "rain" to "🌧 Mưa", "snow" to "❄ Tuyết", "sun" to "☀ Nắng", "cloud" to "☁ Mây", "stars" to "✨ Sao")
+        for (rowOpts in listOf(wopts.take(4), wopts.drop(4))) {
+            val wr = LinearLayout(this)
+            for ((k, lbl) in rowOpts) {
+                val b = seg(lbl, k == wcur) {
+                    Store.p(this).edit().putString("wx_mode", k).apply()
+                    buildSettings()
+                }
+                val lp3 = LinearLayout.LayoutParams(0, -2, 1f)
+                lp3.rightMargin = dp(4)
+                wr.addView(b, lp3)
+            }
+            wc.addView(wr, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+        }
+        val cityBox = EditText(this)
+        cityBox.setText(Store.p(this).getString("wx_city", "Hà Nội"))
+        cityBox.hint = "Thành phố (cho chế độ Tự động)"
+        cityBox.textSize = 14f
+        cityBox.setSingleLine()
+        wc.addView(cityBox, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+        wc.addView(btn("Lưu thành phố") {
+            val v = cityBox.text.toString().trim().ifEmpty { "Hà Nội" }
+            Store.p(this).edit().putString("wx_city", v).remove("wx_cache").apply()
+            Toast.makeText(this, "Đã lưu: $v", Toast.LENGTH_SHORT).show()
+        })
+        ll.addView(wc)
         val nc2 = card()
         nc2.addView(tv("Nhắc việc chưa làm", 15f, true))
         nc2.addView(tv("Tau nhắc lại đều đặn khi còn việc chưa xong (từ 7:00 đến 23:00). Chọn khoảng cách giữa các lần nhắc.", 12f, false, mut))

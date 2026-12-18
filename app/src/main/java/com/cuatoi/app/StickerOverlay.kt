@@ -82,19 +82,34 @@ class StickerOverlay(private val ctx: Context) {
         val slop = ViewConfiguration.get(ctx).scaledTouchSlop
         var dx = 0f; var dy = 0f; var sx = 0; var sy = 0; var moved = false
         val openRun = Runnable { holding = true; openBar() }
+        var slid = false; var opened = false
+        val appRun = Runnable {
+            if (holding && !slid) {
+                opened = true
+                closeBar(); holding = false; hover = -1
+                try { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) } catch (_: Throwable) {}
+                try {
+                    val i = android.content.Intent(ctx, MainActivity::class.java)
+                    i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    ctx.startActivity(i)
+                } catch (t: Throwable) { Store.dbg(ctx, "mở Tau từ nút lỗi: ${t.message}") }
+            }
+        }
         v.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    dx = e.rawX; dy = e.rawY; sx = p.x; sy = p.y; moved = false; holding = false
+                    dx = e.rawX; dy = e.rawY; sx = p.x; sy = p.y; moved = false; holding = false; slid = false; opened = false
                     h.postDelayed(openRun, 300)
+                    h.postDelayed(appRun, 1300)
                 }
                 MotionEvent.ACTION_MOVE -> {
                     if (holding) {
                         val i = slotAt(e.rawY)
+                        if (i != -1) slid = true
                         if (i != hover) { hover = i; paintBar() }
                     } else if (moved || Math.abs(e.rawX - dx) > slop || Math.abs(e.rawY - dy) > slop) {
                         moved = true
-                        h.removeCallbacks(openRun)
+                        h.removeCallbacks(openRun); h.removeCallbacks(appRun)
                         val dm2 = ctx.resources.displayMetrics
                         p.x = (sx + (e.rawX - dx)).toInt().coerceIn(0, dm2.widthPixels - p.width)
                         p.y = (sy + (e.rawY - dy)).toInt().coerceIn(0, dm2.heightPixels - p.height)
@@ -102,8 +117,9 @@ class StickerOverlay(private val ctx: Context) {
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    h.removeCallbacks(openRun)
-                    if (holding) {
+                    h.removeCallbacks(openRun); h.removeCallbacks(appRun)
+                    if (opened) { opened = false }
+                    else if (holding) {
                         val pick = hover
                         closeBar(); holding = false; hover = -1
                         if (e.actionMasked == MotionEvent.ACTION_UP) {
