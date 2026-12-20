@@ -1869,6 +1869,18 @@ class MainActivity : Activity() {
                 buildStickers()
             }
         })
+        val wg = Store.p(this).getBoolean("wx_global", false)
+        hb.addView(btn(if (wg) "Hiệu ứng thời tiết ở mọi app: BẬT (chạm để tắt)" else "Hiệu ứng thời tiết ở mọi app: TẮT (chạm để bật)") {
+            if (!Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, "Cần cấp quyền hiển thị trên app khác trước.", Toast.LENGTH_LONG).show()
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            } else {
+                Store.p(this).edit().putBoolean("wx_global", !wg).apply()
+                MonitorService.start(this)
+                buildStickers()
+            }
+        })
+        hb.addView(tv("Kiểu hiệu ứng (mưa, tuyết, nắng…) chọn trong Cài đặt → Hiệu ứng thời tiết. Hiện cùng lúc với nút ✿, đè lên mọi app nhưng vẫn chạm xuyên qua được.", 12f, false, mut))
         val stOv = Settings.canDrawOverlays(this)
         val stSvc = MonitorService.inst != null
         val stOn = MonitorService.inst?.stickerShown() == true
