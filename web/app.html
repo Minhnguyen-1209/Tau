@@ -1,0 +1,194 @@
+<title>Tau web</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#FAF5F0;--card:#FFFDF9;--ink:#1F2937;--mut:#7A6F66;--acc:#F26B1D;--deep:#C2410C;--line:#EADFD3;--soft:#F8E7D7;--red:#B91C1C;--grn:#15803D}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font:15px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;background:#2b2623;color:var(--ink);overflow:hidden}
+#modeSw{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:50;display:flex;gap:4px;background:#3a332f;padding:4px;border-radius:12px}
+#modeSw button{border:0;background:none;color:#e9ddd2;padding:6px 12px;border-radius:9px;font:inherit;font-size:13px;cursor:pointer}
+#modeSw button.on{background:var(--acc);color:#fff}
+#stage{height:100%;display:flex;align-items:center;justify-content:center;padding-top:44px}
+#dev{position:relative;background:var(--bg);overflow:hidden}
+body.phone #dev{width:390px;height:min(800px,calc(100vh - 60px));border-radius:38px;border:10px solid #111;box-shadow:0 20px 60px #0008}
+body.pc #dev{width:min(1180px,calc(100vw - 24px));height:calc(100vh - 60px);border-radius:14px;border:1px solid #000;box-shadow:0 20px 60px #0008}
+@media(max-width:640px){#modeSw{display:none}#stage{padding:0}body #dev{width:100vw!important;height:100vh!important;border:0!important;border-radius:0!important;box-shadow:none!important}}
+#app{position:absolute;inset:0;display:flex;background:var(--bg)}
+#side{display:none;width:210px;background:#fff;border-right:1px solid var(--line);padding:14px 10px;flex-direction:column;flex:none}
+body.pc #side{display:flex}
+#side h1{margin:2px 8px 14px;color:var(--deep);font-size:24px}
+.nb{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:10px;font:inherit;color:var(--ink);cursor:pointer;margin-bottom:2px}
+.nb:hover{background:#FFF1E6}.nb.on{background:var(--acc);color:#fff;font-weight:600}
+#col{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+#main{flex:1;position:relative;min-height:0}
+.view{position:absolute;inset:0;overflow:auto;padding:14px 18px 24px;display:none;-webkit-overflow-scrolling:touch}
+.view.on{display:block}
+body.pc .view .in{max-width:760px;margin:0 auto}
+#v-sub{padding:0;display:none}#v-sub.on{display:flex;flex-direction:column}
+#subh{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line)}
+#subh button{border:0;background:var(--soft);color:var(--deep);border-radius:10px;padding:6px 12px;font:inherit;font-weight:600;cursor:pointer}
+#subf{flex:1;border:0;width:100%;background:var(--bg)}
+#bar{display:none;border-top:1px solid var(--line);background:#fff;flex:none}
+body.phone #bar{display:flex}
+@media(max-width:640px){body #bar{display:flex}}
+#bar button{flex:1;border:0;background:none;padding:8px 2px 10px;font:inherit;font-size:11px;color:var(--mut);cursor:pointer}
+#bar button b{display:block;font-size:20px;font-weight:400;line-height:1.2}
+#bar button.on{color:var(--deep);font-weight:700}
+h1.t{font-size:22px;margin:6px 0 0}.date{color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 16px;margin-bottom:12px}
+.card h3{margin:0 0 4px;font-size:16px}.mut{color:var(--mut);font-size:12px}
+.hero{background:linear-gradient(135deg,#E98242,#D96D30);color:#fff;border:0}
+.hero .l{font-size:11px;font-weight:700;color:#FFE9D8;letter-spacing:.04em}.hero .v{font-size:30px;font-weight:700;margin:4px 0 2px}.hero .s{font-size:12px;color:#FFF0E3}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:12px;font:inherit;font-weight:700;color:#fff;background:linear-gradient(90deg,var(--acc),var(--deep));cursor:pointer;margin-bottom:12px}
+.btn.g{background:#F3EDE6;color:var(--ink);font-weight:600}.btn.sm{display:inline-block;width:auto;padding:8px 14px;margin:6px 6px 0 0}
+.two{display:flex;gap:10px}.two .card{flex:1;margin-bottom:12px;cursor:pointer}
+.big{font-size:22px;font-weight:700}
+.faces{display:flex;gap:6px;margin-top:10px}.faces button{flex:1;border:0;border-radius:14px;background:#F4EAE2;font-size:22px;padding:8px 0;cursor:pointer}.faces button.on{background:#FFD9BD;outline:2px solid var(--acc)}
+.chip{display:inline-block;padding:5px 10px;border-radius:12px;background:var(--soft);color:var(--deep);font-size:12px;font-weight:700}
+.task{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:14px;margin-top:8px;background:#FFF6EC}
+.task.old{background:#FDE8E8}.task.done{background:#EAF2E3;color:var(--mut);text-decoration:line-through}
+.task input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}.task span{flex:1}.task i{font-style:normal;color:var(--mut);cursor:pointer;padding:0 4px}
+.task small{display:block;font-size:11px;color:var(--red);text-decoration:none}
+input[type=text],input[type=number]{width:100%;padding:10px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.chips button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:9px 14px;font:inherit;cursor:pointer}.chips button.on{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
+.fold>.hd{display:flex;align-items:center;cursor:pointer}.fold>.hd div{flex:1}.fold>.bd{display:none;margin-top:8px}.fold.open>.bd{display:block}
+.ring{width:230px;height:230px;margin:14px auto;position:relative}.ring svg{transform:rotate(-90deg)}.ring .tm{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.ring .tm b{font-size:44px}
+.wk{display:flex;align-items:flex-end;gap:8px;height:110px;margin-top:8px}.wk div{flex:1;text-align:center;font-size:11px;color:var(--mut)}.wk b{display:block;background:var(--acc);border-radius:6px 6px 0 0;margin-bottom:4px;min-height:2px}
+.lifeg{display:grid;grid-template-columns:1fr 1fr;gap:12px}.lifeg .card{cursor:pointer;margin:0}.lifeg .e{font-size:28px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;text-align:center;font-size:12px}.cal i{font-style:normal;padding:7px 0;border-radius:10px;background:#F4EAE2}.cal i.f{background:#86C98A;color:#fff;font-weight:700}.cal i.t{outline:2px solid var(--acc)}
+#modal{position:absolute;inset:0;background:#0006;display:none;align-items:center;justify-content:center;z-index:30;padding:20px}#modal.on{display:flex}#modal .box{background:#fff;border-radius:22px;padding:16px;width:100%;max-width:380px;max-height:90%;overflow:auto}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;opacity:.85}
+#toast{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);background:#1F2937;color:#fff;padding:9px 14px;border-radius:14px;font-size:13px;z-index:40;display:none;max-width:86%;text-align:center}
+.red{color:var(--red)}
+</style>
+<div id="modeSw"><button data-m="phone">📱 Điện thoại</button><button data-m="pc">🖥 Máy tính</button></div>
+<div id="stage"><div id="dev"><div id="app">
+ <aside id="side"><h1>Tau</h1></aside>
+ <div id="col"><div id="main">
+  <section class="view" id="v-home"></section>
+  <section class="view" id="v-focus"></section>
+  <section class="view" id="v-life"></section>
+  <section class="view" id="v-set"></section>
+  <section class="view" id="v-sub"><div id="subh"><button id="subb">← Quay lại</button><b id="subt"></b></div><iframe id="subf"></iframe></section>
+ </div><nav id="bar"></nav></div>
+ <canvas id="fx"></canvas><div id="toast"></div><div id="modal"><div class="box" id="mbox"></div></div>
+</div></div></div>
+<script>
+var VER='web 2026.12.20';
+var NAV=[['home','🏠','Trang chủ'],['focus','🎯','Tập trung'],['life','🌿','Cuộc sống'],['set','⚙️','Cài đặt']];
+var LIFE=[['notes','📝','Ghi chú & chi tiêu','cuatoi.html','life'],['english','🇬🇧','Tiếng Anh','cuatoi.html','eng'],['science','➗','Toán & Lý','science.html'],['games','🎮','Trò chơi','games.html'],['well','💚','Sức khoẻ','wellbeing.html']];
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+var D;try{D=JSON.parse(localStorage.getItem('tauw')||'{}')}catch(e){D={}}
+D.days=D.days||{};D.tasks=D.tasks||[];D.mood=D.mood||{};D.set=D.set||{};D.use=D.use||{};D.run=D.run||null;
+var SET=D.set;if(!SET.wx)SET.wx='auto';if(!SET.city)SET.city='Hà Nội';if(!SET.wait)SET.wait=30;if(!SET.blk)SET.blk=['TikTok','YouTube Shorts','Facebook'];
+function save(){try{localStorage.setItem('tauw',JSON.stringify(D))}catch(e){}}
+function dk(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function addDays(n){var d=new Date();d.setDate(d.getDate()+n);return d}
+function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display='none'},2600)}
+function modal(h){$('mbox').innerHTML=h;$('modal').classList.add('on')}
+$('modal').onclick=function(e){if(e.target===$('modal'))$('modal').classList.remove('on')};
+/* ---- chế độ hiển thị ---- */
+function setMode(m){document.body.className=m;try{localStorage.setItem('tauw_mode',m)}catch(e){}document.querySelectorAll('#modeSw button').forEach(function(b){b.classList.toggle('on',b.dataset.m===m)})}
+document.querySelectorAll('#modeSw button').forEach(function(b){b.onclick=function(){setMode(b.dataset.m)}});
+var m0='phone';try{m0=localStorage.getItem('tauw_mode')||(innerWidth>900?'pc':'phone')}catch(e){}setMode(m0);
+/* ---- điều hướng ---- */
+var cur='home',subFrom='life';
+function go(v){cur=v;document.querySelectorAll('.view').forEach(function(e){e.classList.remove('on')});$('v-'+v).classList.add('on');
+ document.querySelectorAll('[data-nav]').forEach(function(b){b.classList.toggle('on',b.dataset.nav===v||(v==='sub'&&b.dataset.nav==='life'))});
+ if(v==='home')drawHome();if(v==='focus')drawFocus();if(v==='life')drawLife();if(v==='set')drawSet();fxRun(v==='home')}
+NAV.forEach(function(n){var b=document.createElement('button');b.className='nb';b.dataset.nav=n[0];b.innerHTML=n[1]+' '+n[2];b.onclick=function(){go(n[0])};$('side').appendChild(b);
+ var c=document.createElement('button');c.dataset.nav=n[0];c.innerHTML='<b>'+n[1]+'</b>'+n[2];c.onclick=function(){go(n[0])};$('bar').appendChild(c)});
+function openSub(k){var d=LIFE.filter(function(x){return x[0]===k})[0];$('subt').textContent=d[2];var f=$('subf');f.src='pages/'+d[3];
+ f.onload=function(){try{var w=f.contentWindow;if(k==='games')w.TauGame={fullscreen:function(){},vibrate:function(){if(navigator.vibrate)navigator.vibrate(30)}};if(d[4]&&w.setMode)w.setMode(d[4])}catch(e){}};go('sub')}
+$('subb').onclick=function(){$('subf').src='about:blank';go('life')};
+/* ---- số liệu ---- */
+function focusMin(k){return D.days[k]||0}
+function streak(){var n=0,i=focusMin(dk())>0?0:1;while(focusMin(dk(addDays(-i)))>0){n++;i++}return n}
+function bestStreak(){var ks=Object.keys(D.days).filter(function(k){return D.days[k]>0}).sort(),b=0,c=0,p=null;ks.forEach(function(k){var t=new Date(k+'T00:00:00').getTime();c=(p!==null&&Math.round((t-p)/864e5)===1)?c+1:1;p=t;if(c>b)b=c});return b}
+function fmtMin(m){m=Math.round(m);return m>=60?Math.floor(m/60)+' giờ '+(m%60)+' phút':m+' phút'}
+setInterval(function(){if(document.visibilityState==='visible'){var k=dk();D.use[k]=(D.use[k]||0)+5;save()}},5000);
+/* ---- Trang chủ ---- */
+function drawHome(){var k=dk(),st=streak(),tm=focusMin(k),h='<div class="in"><h1 class="t">Trang chủ</h1><div style="display:flex;align-items:center;margin-bottom:10px"><span class="date" style="flex:1">'+new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})+'</span><span class="chip" id="wxc" style="display:none"></span></div>';
+ h+='<div class="card hero" onclick="go(\'focus\')" style="cursor:pointer"><div class="l">THỜI GIAN DÙNG TAU HÔM NAY</div><div class="v">'+fmtMin((D.use[k]||0)/60)+'</div><div class="s">Bản web chỉ đo thời gian mở trang này</div></div>';
+ h+='<button class="btn" onclick="go(\'focus\')">▶  Bắt đầu tập trung</button>';
+ h+=updRow();
+ h+='<div class="two"><div class="card" onclick="cal()"><div class="mut">🔥 Chuỗi liên tiếp</div><div class="big" style="color:'+(st?'var(--deep)':'inherit')+'">'+st+' ngày</div><div class="mut">'+(st?'Giữ nhịp nhé!':'Tập trung hôm nay để bắt đầu')+'</div></div><div class="card" onclick="cal()"><div class="mut">⏱ Hôm nay</div><div class="big">'+tm+' phút</div><div class="mut">Tập trung đã ghi</div></div></div>';
+ var now=new Date(),late=now.getHours()*60+now.getMinutes()>=1230,pend=D.tasks.filter(function(t){return !t.done&&t.day<=k});
+ if(late&&pend.length)h+='<div class="card" style="background:#FDE8E8;border:2px solid #E5484D"><h3 class="red">🌙 Còn '+pend.length+' việc chưa làm hôm nay</h3><div class="mut">Làm nhanh vài việc trước khi ngủ nhé.</div>'+pend.slice(0,4).map(function(t){return'<div style="margin-top:6px">•  '+esc(t.t)+'</div>'}).join('')+'</div>';
+ var cur_=D.mood[k],fs=[['😣',15],['😕',35],['😐',55],['🙂',75],['😄',95]];
+ h+='<div class="card"><h3>💚 Hôm nay bạn thấy thế nào?</h3><div class="faces">'+fs.map(function(f){return'<button class="'+(cur_!=null&&Math.abs(cur_-f[1])<=10?'on':'')+'" onclick="mood('+f[1]+')">'+f[0]+'</button>'}).join('')+'</div>';
+ if(cur_!=null)h+='<div style="margin-top:8px;color:var(--deep);font-size:13px">'+(cur_>=75?'Một ngày tốt, cứ giữ nhịp.':cur_>=55?'Ổn. Nhớ uống nước và nghỉ giữa giờ.':'Hơi mệt. Hãy nghỉ sớm, giảm việc nặng.')+'</div>';h+='</div>';
+ h+='<div class="card"><h3>📣 Việc cần làm</h3><div class="mut">Việc chưa xong hôm qua được giữ lại, đánh dấu đỏ</div><div id="tl"></div><div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="tin" placeholder="Thêm việc…"><button class="btn sm" style="margin:0" onclick="addTask()">Thêm</button></div></div></div>';
+ $('v-home').innerHTML=h;taskList();$('tin').onkeydown=function(e){if(e.key==='Enter')addTask()};wxChip()}
+function mood(v){D.mood[dk()]=v;save();drawHome()}
+function addTask(){var v=$('tin').value.trim();if(!v)return;D.tasks.push({t:v,day:dk(),done:false});save();drawHome()}
+function taskList(){var k=dk(),cut=dk(addDays(-14));D.tasks=D.tasks.filter(function(t){return !(t.done&&t.day<cut)});
+ var h='';D.tasks.forEach(function(t,i){var old=t.day<k;if(old&&t.done)return;if(!old&&t.day!==k)return;
+  h+='<div class="task '+(t.done?'done':old?'old':'')+'"><input type="checkbox" '+(t.done?'checked':'')+' onchange="D.tasks['+i+'].done=this.checked;save();taskList()"><span>'+esc(t.t)+(old&&!t.done?'<small>CHƯA LÀM '+(t.day===dk(addDays(-1))?'HÔM QUA':'TỪ '+t.day.slice(8)+'/'+t.day.slice(5,7))+'</small>':'')+'</span><i onclick="D.tasks.splice('+i+',1);save();taskList()">✕</i></div>'});
+ $('tl').innerHTML=h||'<div class="mut" style="margin-top:8px">Chưa có việc nào.</div>'}
+function cal(off){off=off||0;var d=new Date();d.setDate(1);d.setMonth(d.getMonth()+off);var y=d.getFullYear(),m=d.getMonth(),first=(d.getDay()+6)%7,n=new Date(y,m+1,0).getDate(),h='';
+ h+='<div style="display:flex;align-items:center"><button class="btn g sm" onclick="cal('+(off-1)+')">‹</button><b style="flex:1;text-align:center">Tháng '+(m+1)+'/'+y+'</b><button class="btn g sm" onclick="cal('+(off+1)+')">›</button></div>';
+ h+='<div class="card" style="margin-top:10px;background:#FFF6EC"><div class="big">🔥 '+streak()+' ngày liên tiếp</div><div class="mut">Kỷ lục '+bestStreak()+' ngày</div></div><div class="cal">'+['T2','T3','T4','T5','T6','T7','CN'].map(function(x){return'<b class="mut">'+x+'</b>'}).join('');
+ for(var i=0;i<first;i++)h+='<span></span>';for(var j=1;j<=n;j++){var key=y+'-'+('0'+(m+1)).slice(-2)+'-'+('0'+j).slice(-2);h+='<i class="'+(focusMin(key)>0?'f ':'')+(key===dk()?'t':'')+'">'+j+'</i>'}
+ modal(h+'</div>')}
+function updRow(){return'<div style="text-align:center;font-size:12px;font-weight:700;color:var(--deep);padding:0 0 12px;cursor:pointer" onclick="toast(\'Bản web luôn là bản mới nhất ('+VER+')\')">'+VER+' · Kiểm tra cập nhật ›</div>'}
+/* ---- Tập trung ---- */
+var fcMin=25,ftick=null,fwait=null;
+function drawFocus(){var R=D.run;if(R)return drawRun();
+ var k=dk(),h='<div class="in"><h1 class="t">Tập trung</h1><div class="mut" style="margin-bottom:10px">Chọn thời lượng rồi bắt đầu. Bản web mô phỏng, không chặn được app thật.</div><div class="card"><h3>Thời lượng</h3><div class="chips">'+[[1/6,'10 giây (thử)'],[15,'15 phút'],[25,'25 phút'],[45,'45 phút'],[60,'60 phút'],[90,'90 phút']].map(function(c){return'<button class="'+(fcMin===c[0]?'on':'')+'" onclick="fcMin='+c[0]+';drawFocus()">'+c[1]+'</button>'}).join('')+'</div>'
+ +'<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" '+(SET.strict?'checked':'')+' onchange="SET.strict=this.checked;save()"> Chế độ nghiêm ngặt (dừng sớm phải chờ '+SET.wait+' giây)</label></div>'
+ +'<div class="card"><h3>App bị chặn trong lúc tập trung</h3><div class="mut">Trên Android, Tau phủ màn hình chặn các app này.</div><div class="chips">'+SET.blk.map(function(b,i){return'<button onclick="SET.blk.splice('+i+',1);save();drawFocus()">'+esc(b)+' ✕</button>'}).join('')+'</div><div style="display:flex;gap:8px"><input type="text" id="bin" placeholder="Thêm app…"><button class="btn sm" style="margin:0" onclick="var v=$(\'bin\').value.trim();if(v){SET.blk.push(v);save();drawFocus()}">Thêm</button></div></div>'
+ +'<button class="btn" onclick="fStart()">▶  Bắt đầu'+(fcMin<1?' (10 giây)':' '+fcMin+' phút')+'</button>'
+ +'<div class="card"><h3>Thống kê</h3><div class="two" style="margin-top:8px"><div class="card" style="margin:0;cursor:default"><div class="mut">Hôm nay</div><div class="big">'+focusMin(k)+' p</div></div><div class="card" style="margin:0;cursor:default"><div class="mut">Chuỗi / kỷ lục</div><div class="big">'+streak()+' / '+bestStreak()+'</div></div></div><div class="wk">';
+ var arr=[];for(var i=6;i>=0;i--){var d=addDays(-i);arr.push([dk(d),focusMin(dk(d)),d])}var mx=Math.max.apply(null,arr.map(function(a){return a[1]}))||1;
+ arr.forEach(function(a){h+='<div><b style="height:'+Math.round(a[1]/mx*80)+'px" title="'+a[1]+' phút"></b>'+a[2].getDate()+'/'+(a[2].getMonth()+1)+'</div>'});
+ $('v-focus').innerHTML=h+'</div></div></div>'}
+function fStart(){D.run={start:Date.now(),end:Date.now()+fcMin*60000,mins:fcMin,strict:!!SET.strict};save();drawFocus()}
+function drawRun(){var R=D.run;$('v-focus').innerHTML='<div class="in" style="text-align:center"><h1 class="t">Đang tập trung</h1><div class="ring"><svg width="230" height="230"><circle cx="115" cy="115" r="104" fill="none" stroke="#F3E3D3" stroke-width="12"/><circle id="rc" cx="115" cy="115" r="104" fill="none" stroke="#F26B1D" stroke-width="12" stroke-linecap="round" stroke-dasharray="653.5" stroke-dashoffset="0"/></svg><div class="tm"><b id="rt"></b><span class="mut">'+(R.strict?'Nghiêm ngặt':'Cứ thở đều, làm tiếp nhé')+'</span></div></div><button class="btn g" id="rs" onclick="fStop()">Dừng sớm</button><div class="mut">App đang chặn: '+esc(SET.blk.join(', ')||'(không)')+'</div></div>';
+ clearInterval(ftick);ftick=setInterval(fTick,250);fTick()}
+function fTick(){var R=D.run;if(!R){clearInterval(ftick);return}var left=R.end-Date.now();if(left<=0){return fEnd(true)}
+ var s=Math.ceil(left/1000),e=$('rt');if(!e)return;e.textContent=('0'+Math.floor(s/60)).slice(-2)+':'+('0'+s%60).slice(-2);$('rc').setAttribute('stroke-dashoffset',653.5*(1-left/(R.end-R.start)))}
+function fStop(){var R=D.run,b=$('rs');if(R.strict&&!fwait){var n=SET.wait;b.disabled=true;fwait=setInterval(function(){n--;b.textContent='Chờ '+n+' giây để dừng…';if(n<=0){clearInterval(fwait);fwait=null;b.disabled=false;b.textContent='Xác nhận dừng';b.onclick=function(){fEnd(false)}}},1000);b.textContent='Chờ '+n+' giây để dừng…';return}
+ if(!R.strict){b.textContent='Chạm lần nữa để dừng';b.onclick=function(){fEnd(false)}}}
+function fEnd(ok){var R=D.run;clearInterval(ftick);clearInterval(fwait);fwait=null;if(!R)return;var done=Math.floor(Math.min(Date.now(),R.end)-R.start)/60000;D.run=null;
+ if(done>=1){D.days[dk()]=(D.days[dk()]||0)+Math.floor(done)}save();
+ toast(ok?(done>=1?'Xong! Đã ghi '+Math.floor(done)+' phút.':'Xong (dưới 1 phút nên không tính).'):'Đã dừng. '+(done>=1?'Ghi '+Math.floor(done)+' phút.':'Chưa đủ 1 phút nên không tính.'));
+ try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}go('focus')}
+if(D.run&&D.run.end<Date.now()){fEnd(true)}
+/* ---- Cuộc sống ---- */
+function drawLife(){$('v-life').innerHTML='<div class="in"><h1 class="t">Cuộc sống</h1><div class="mut" style="margin-bottom:12px">Ghi chú, học tập, giải trí, sức khoẻ</div><div class="lifeg">'+LIFE.map(function(x){return'<div class="card" onclick="openSub(\''+x[0]+'\')"><div class="e">'+x[1]+'</div><b>'+x[2]+'</b></div>'}).join('')+'</div></div>'}
+/* ---- Cài đặt ---- */
+var open_={wx:1};
+function fold(id,t,sub,body){return'<div class="card fold '+(open_[id]?'open':'')+'" id="f-'+id+'"><div class="hd" onclick="open_[\''+id+'\']=!open_[\''+id+'\'];this.parentNode.classList.toggle(\'open\')"><div><b>'+t+'</b><div class="mut">'+sub+'</div></div><span class="mut" style="font-size:20px">+</span></div><div class="bd">'+body+'</div></div>'}
+function drawSet(){var W=[['off','Tắt'],['auto','Tự động'],['rain','🌧 Mưa'],['snow','❄ Tuyết'],['sun','☀ Nắng'],['cloud','☁ Mây'],['stars','✨ Sao']];
+ var h='<div class="in"><h1 class="t">Cài đặt</h1>'+updRow();
+ h+=fold('wx','Hiệu ứng thời tiết','Mưa, tuyết, nắng, mây, sao','<div class="mut">"Tự động" lấy thời tiết thật theo thành phố (cần mạng).</div><div class="chips">'+W.map(function(w){return'<button class="'+(SET.wx===w[0]?'on':'')+'" onclick="SET.wx=\''+w[0]+'\';save();wxApply();drawSet()">'+w[1]+'</button>'}).join('')+'</div><input type="text" id="cty" value="'+esc(SET.city)+'"><button class="btn sm" onclick="SET.city=$(\'cty\').value.trim()||\'Hà Nội\';D.wxc=null;save();wxApply();toast(\'Đã lưu: \'+SET.city)">Lưu thành phố</button>');
+ h+=fold('fc','Tập trung','Chờ khi dừng ở chế độ nghiêm ngặt','<div class="mut">Số giây phải chờ trước khi dừng sớm:</div><input type="number" id="wt" min="5" max="600" value="'+SET.wait+'"><button class="btn sm" onclick="SET.wait=Math.max(5,parseInt($(\'wt\').value)||30);save();toast(\'Đã lưu\')">Lưu</button>');
+ h+=fold('nt','Nhắc việc','Chỉ có trên Android','<div class="mut">Báo thức toàn màn hình và nhắc việc chưa làm cần quyền hệ thống của Android, bản web không làm được.</div>');
+ h+=fold('rs','Dữ liệu','Xoá dữ liệu bản web','<div class="mut">Dữ liệu chỉ nằm trong trình duyệt này.</div><button class="btn g sm" onclick="D.days={};D.tasks=[];D.mood={};D.use={};save();toast(\'Đã xoá\');drawSet()">Xoá chuỗi, việc và cảm xúc</button>');
+ h+=fold('ab','Giới thiệu','Tau · Nguyễn Tuấn Minh','<div>Chủ sở hữu: <b>Nguyễn Tuấn Minh</b></div><div class="mut">✉ ripminh1209@gmail.com · © 2026. Bảo lưu mọi quyền.</div><div class="mut" style="margin-top:6px">Bản web để xem thử giao diện; bản thật nằm trên Android.</div>');
+ $('v-set').innerHTML=h+'</div>'}
+/* ---- Hiệu ứng thời tiết ---- */
+var fxMode='off',fxT=0,fxRAF=0,fxOn=false,fxP=[];var cv=$('fx'),cx=cv.getContext('2d');
+function fxSeed(){fxP=[];var n={rain:80,snow:60,stars:45,cloud:6}[fxMode]||0;for(var i=0;i<n;i++)fxP.push([Math.random(),Math.random(),.4+Math.random()*.6])}
+function fxSize(){var r=cv.getBoundingClientRect();cv.width=r.width;cv.height=r.height}
+function fxFrame(){if(!fxOn)return;fxT+=.033;var w=cv.width,h=cv.height;cx.clearRect(0,0,w,h);var m=fxMode,i,p;
+ if(m==='rain'){cx.lineCap='round';for(i=0;i<fxP.length;i++){p=fxP[i];var y=((p[1]+fxT*(.9+p[2]))%1)*(h+40)-20,x=((p[0]-(y/h)*.06)%1+1)%1*w;cx.lineWidth=1+p[2];cx.strokeStyle='rgba(70,130,200,'+(.2+.3*p[2])+')';cx.beginPath();cx.moveTo(x,y);cx.lineTo(x-3,y+12+10*p[2]);cx.stroke()}}
+ else if(m==='snow'){for(i=0;i<fxP.length;i++){p=fxP[i];var y2=((p[1]+fxT*.08*(.5+p[2]))%1)*(h+20)-10,x2=p[0]*w+Math.sin(fxT*1.2+i)*14;cx.fillStyle='rgba(255,255,255,'+(.5+.4*p[2])+')';cx.strokeStyle='rgba(120,160,210,.2)';cx.beginPath();cx.arc(x2,y2,2+3*p[2],0,7);cx.fill();cx.stroke()}}
+ else if(m==='sun'){var sx=w-56,sy=70;for(i=4;i>0;i--){cx.fillStyle='rgba(255,190,60,.09)';cx.beginPath();cx.arc(sx,sy,28+i*22+4*Math.sin(fxT*1.5),0,7);cx.fill()}cx.fillStyle='rgba(255,176,40,.6)';cx.beginPath();cx.arc(sx,sy,26,0,7);cx.fill();cx.strokeStyle='rgba(255,176,40,.45)';cx.lineWidth=3;cx.lineCap='round';for(i=0;i<12;i++){var a=i*Math.PI/6+fxT*.25;cx.beginPath();cx.moveTo(sx+36*Math.cos(a),sy+36*Math.sin(a));cx.lineTo(sx+48*Math.cos(a),sy+48*Math.sin(a));cx.stroke()}}
+ else if(m==='cloud'){for(i=0;i<fxP.length;i++){p=fxP[i];var x3=(((p[0]+fxT*(.012+.012*p[2]))%1.4)-.2)*w,y3=(.04+p[1]*.45)*h,s=38+50*p[2];cx.fillStyle='rgba(150,165,185,'+(.2+.16*p[2])+')';cx.beginPath();cx.arc(x3,y3,s*.5,0,7);cx.arc(x3+s*.5,y3-s*.2,s*.6,0,7);cx.arc(x3+s,y3,s*.5,0,7);cx.fill();cx.fillRect(x3,y3,s,s*.5)}}
+ else if(m==='stars'){cx.fillStyle='rgba(20,30,80,.11)';cx.fillRect(0,0,w,h);for(i=0;i<fxP.length;i++){p=fxP[i];var al=.35+.65*(.5+.5*Math.sin(fxT*(1+p[2])*1.6+i*2));cx.fillStyle='rgba(255,214,120,'+.75*al+')';cx.beginPath();cx.arc(p[0]*w,p[1]*h,1+2*p[2],0,7);cx.fill()}cx.fillStyle='rgba(255,240,200,.6)';cx.beginPath();cx.arc(w-50,64,16,0,7);cx.fill();cx.fillStyle='#FAF4EA';cx.beginPath();cx.arc(w-44,60,14,0,7);cx.fill()}
+ fxRAF=setTimeout(function(){requestAnimationFrame(fxFrame)},33)}
+function fxRun(on){var want=on&&fxMode!=='off';if(want&&!fxOn){fxOn=true;fxSize();fxFrame()}else if(!want){fxOn=false;clearTimeout(fxRAF);cx.clearRect(0,0,cv.width,cv.height)}}
+function wxChip(){var c=$('wxc');if(!c)return;var w=D.wxc;if(SET.wx==='auto'&&w&&w.q===SET.city&&w.temp!=null){c.style.display='';c.textContent=({sun:'☀',stars:'🌙',rain:'🌧',snow:'❄',cloud:'☁'}[w.mode]||'☁')+' '+w.temp+'°C '+w.city}else c.style.display='none'}
+function wxCode(c,day){if(c<=1)return day?'sun':'stars';if(c>=71&&c<=77||c===85||c===86)return'snow';if(c>=51&&c<=67||c>=80&&c<=82||c>=95)return'rain';return'cloud'}
+function wxApply(){var m=SET.wx;if(m==='off'){fxMode='off';fxRun(false);return}
+ if(m!=='auto'){fxMode=m;fxSeed();fxRun(cur==='home');return}
+ var hr=new Date().getHours(),w=D.wxc;fxMode=(w&&w.q===SET.city)?w.mode:(hr>=6&&hr<18?'sun':'stars');fxSeed();fxRun(cur==='home');wxChip();
+ if(w&&w.q===SET.city&&Date.now()-w.at<18e5)return;
+ fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=vi&name='+encodeURIComponent(SET.city)).then(function(r){return r.json()}).then(function(g){var r=g.results&&g.results[0];if(!r)throw 0;
+  return fetch('https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code,is_day&latitude='+r.latitude+'&longitude='+r.longitude).then(function(r2){return r2.json()}).then(function(f){var c=f.current;D.wxc={q:SET.city,city:r.name||SET.city,temp:Math.round(c.temperature_2m),mode:wxCode(c.weather_code,c.is_day===1),at:Date.now()};save();if(SET.wx==='auto'){fxMode=D.wxc.mode;fxSeed()}wxChip()})}).catch(function(){})}
+window.addEventListener('resize',function(){if(fxOn)fxSize()});
+wxApply();go('home');
+</script>
