@@ -1,0 +1,18 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Tau Check</title>
+<style>body{font:14px/1.5 "Segoe UI",sans-serif;margin:0;padding:22px;background:#fff;color:#1F2937}h1{color:#C2410C;margin:0 0 4px}
+.r{padding:8px 12px;border-radius:10px;margin:6px 0;border:1px solid #EADFD3;background:#FFFDF9}.ok{border-color:#86C98A;background:#EEF8EE}.bad{border-color:#E5484D;background:#FDE8E8}
+button{background:#F26B1D;color:#fff;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;margin:8px 8px 0 0}button.g{background:#F3EDE6;color:#1F2937}
+pre{white-space:pre-wrap;background:#F8F4EF;padding:10px;border-radius:10px;font-size:12px;max-height:240px;overflow:auto}</style></head><body>
+<h1>Tau Check</h1><div style="color:#6B7280">Công cụ nhỏ để tìm vì sao app Tau hiện cửa sổ trống. Không gửi gì đi đâu.</div>
+<div id="out" style="margin-top:12px">Đang kiểm tra…</div>
+<div><button id="cp">Sao chép báo cáo</button><button class="g" id="web">Mở thử Tau bản web</button><button class="g" id="gpu">Tắt GPU rồi khởi động lại</button><button class="g" id="dir">Mở thư mục dữ liệu</button></div>
+<pre id="raw"></pre>
+<script>
+var txt='';
+function show(r){var h='';r.checks.forEach(function(c){h+='<div class="r '+(c.ok?'ok':'bad')+'"><b>'+(c.ok?'✅ ':'❌ ')+c.name+'</b><br>'+String(c.detail).replace(/</g,'&lt;')+'</div>'});document.getElementById('out').innerHTML=h;txt=r.text;document.getElementById('raw').textContent=txt}
+chk.run().then(show);
+document.getElementById('cp').onclick=function(){chk.copy(txt);this.textContent='Đã sao chép, dán cho mình nhé'};
+document.getElementById('web').onclick=function(){chk.openWeb()};
+document.getElementById('gpu').onclick=function(){chk.noGpu()};
+document.getElementById('dir').onclick=function(){chk.openDir()};
+</script></body></html>

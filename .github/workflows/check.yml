@@ -1,0 +1,41 @@
+name: Build Tau Check (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "desktop-check/**"
+      - ".github/workflows/check.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop-check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Dựng bản web để kiểm tra thử bên trong Tau Check
+        shell: bash
+        run: |
+          python ../web/build.py
+          mkdir -p app && cp -r ../web/dist/* app/
+      - name: Install
+        run: npm install
+      - name: Build portable exe
+        run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Publish (pre-release)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: check-v${{ github.run_number }}
+          name: "[WINDOWS] Tau Check ${{ github.run_number }}"
+          prerelease: true
+          files: desktop-check/dist/Tau-Check.exe

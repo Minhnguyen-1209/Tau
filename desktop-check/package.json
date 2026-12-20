@@ -1,0 +1,16 @@
+{
+  "name": "tau-check",
+  "version": "1.0.0",
+  "description": "Tau Check: kiểm tra vì sao app Windows hiện cửa sổ trống",
+  "main": "check.js",
+  "private": true,
+  "scripts": { "dist": "electron-builder --win portable --publish never" },
+  "build": {
+    "appId": "com.cuatoi.tau.check",
+    "productName": "Tau Check",
+    "files": ["check.js", "preload.js", "report.html", "app/**"],
+    "win": { "target": ["portable"] },
+    "portable": { "artifactName": "Tau-Check.exe" }
+  },
+  "devDependencies": { "electron": "33.2.1", "electron-builder": "25.1.8" }
+}
