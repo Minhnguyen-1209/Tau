@@ -649,17 +649,18 @@ class MainActivity : Activity() {
         fun pillBtn(txt: String, f: () -> Unit): TextView {
             val v = tv(txt, 12f, true, ink)
             v.gravity = Gravity.CENTER
-            v.setPadding(dp(10), dp(8), dp(10), dp(8))
+            v.setPadding(0, 0, 0, 0)
+            v.textSize = 17f
             val bg = GradientDrawable()
             bg.setColor(Color.parseColor("#FFFDF9"))
             bg.setStroke(dp(1), line)
-            bg.cornerRadius = dp(12).toFloat()
+            bg.cornerRadius = dp(18).toFloat()
             v.background = bg
             v.setOnClickListener { f() }
             return v
         }
-        top.addView(pillBtn("⚙ Cài đặt") { if (tab == 9) showTab(prevTab) else showTab(9) }, LinearLayout.LayoutParams(-2, -2).also { it.leftMargin = dp(6) })
-        top.addView(pillBtn("♙ Hồ sơ") { if (tab == 15) showTab(prevTab) else showTab(15) }, LinearLayout.LayoutParams(-2, -2).also { it.leftMargin = dp(6) })
+        top.addView(pillBtn("⚙") { if (tab == 9) showTab(prevTab) else showTab(9) }, LinearLayout.LayoutParams(dp(36), dp(36)).also { it.leftMargin = dp(8) })
+        top.addView(pillBtn("☺") { if (tab == 15) showTab(prevTab) else showTab(15) }, LinearLayout.LayoutParams(dp(36), dp(36)).also { it.leftMargin = dp(6) })
         col.addView(top, LinearLayout.LayoutParams(-1, -2))
         chrome.add(top)
 
@@ -1110,7 +1111,7 @@ class MainActivity : Activity() {
         if (open.length() == 0) {
             oc.addView(tv("Không còn việc nào đang chờ. Thêm việc cần nhớ trong Ghi chú.", 13f, false, mut))
         } else {
-            for (i in 0 until minOf(open.length(), 3)) {
+            for (i in 0 until minOf(open.length(), 2)) {
                 val o = open.getJSONObject(i)
                 val w = o.optLong("w")
                 val row = LinearLayout(this)
@@ -1126,10 +1127,10 @@ class MainActivity : Activity() {
                 lp.topMargin = dp(8)
                 oc.addView(row, lp)
             }
-            if (open.length() > 3) oc.addView(tv("và ${open.length() - 3} việc khác…", 12f, false, mut))
+            if (open.length() > 2) oc.addView(tv("và ${open.length() - 2} việc khác…", 12f, false, mut))
         }
         oc.setOnClickListener { go() }
-        ll.addView(oc)
+        if (open.length() > 0) ll.addView(oc)
 
         // Mục tiêu hôm nay
         val gc = card()
@@ -1147,10 +1148,9 @@ class MainActivity : Activity() {
             bl.topMargin = dp(10)
             gc.addView(bar, bl)
             val nx = (0 until goals.length()).map { goals.getJSONObject(it) }.firstOrNull { !it.optBoolean("d") }
-            gc.addView(tv(if (nx == null) "Xong hết rồi, tuyệt!" else "Tiếp theo: " + nx.optString("t"), 13f, false, mut).also { it.setPadding(0, dp(8), 0, 0) })
         }
         gc.setOnClickListener { go() }
-        ll.addView(gc)
+        if (goals.length() > 0) ll.addView(gc)
 
         // Ghi chú gần đây
         val nc = card()
@@ -1167,20 +1167,16 @@ class MainActivity : Activity() {
                 nc.addView(col)
             }
         }
-        nc.setOnClickListener { go() }
-        ll.addView(nc)
+        // Ghi chú gần đây: không hiện ở trang chủ cho gọn (xem trong Cuộc sống → Ghi chú)
     }
 
     private fun buildHome() {
         val ll = lHome
         ll.removeAllViews()
-        val ttl = tv("Trang chủ", 22f, true)
-        ttl.setPadding(0, dp(8), 0, 0)
-        ll.addView(ttl)
-        val dt = tv(java.text.SimpleDateFormat("EEEE, d 'tháng' M", java.util.Locale("vi")).format(java.util.Date()), 13f, false, mut)
+        val dt = tv(java.text.SimpleDateFormat("EEEE, d 'tháng' M", java.util.Locale("vi")).format(java.util.Date()).replaceFirstChar { it.uppercase() }, 20f, true)
         val dtRow = LinearLayout(this)
         dtRow.gravity = Gravity.CENTER_VERTICAL
-        dtRow.setPadding(0, 0, 0, dp(12))
+        dtRow.setPadding(0, dp(6), 0, dp(10))
         dtRow.addView(dt, LinearLayout.LayoutParams(0, -2, 1f))
         val chip = tv("", 12f, true, deep)
         chip.setPadding(dp(10), dp(4), dp(10), dp(4))
@@ -1195,11 +1191,14 @@ class MainActivity : Activity() {
         val ug = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#E98242"), Color.parseColor("#D96D30")))
         ug.cornerRadius = dp(22).toFloat()
         u.background = ug
-        u.addView(tv("THỜI GIAN SỬ DỤNG HÔM NAY", 11f, true, Color.parseColor("#FFE9D8")))
-        val big = tv("…", 30f, true, Color.WHITE)
-        big.setPadding(0, dp(6), 0, dp(2))
-        u.addView(big)
-        u.addView(tv("Tổng thời gian sử dụng thiết bị · chạm để xem chi tiết", 12f, false, Color.parseColor("#FFF0E3")))
+        u.setPadding(dp(16), dp(12), dp(16), dp(12))
+        val ur = LinearLayout(this)
+        ur.gravity = Gravity.CENTER_VERTICAL
+        val ul = tv("Dùng máy hôm nay ›", 12f, true, Color.parseColor("#FFE9D8"))
+        ur.addView(ul, LinearLayout.LayoutParams(0, -2, 1f))
+        val big = tv("…", 22f, true, Color.WHITE)
+        ur.addView(big)
+        u.addView(ur)
         u.setOnClickListener { showTab(0) }
         ll.addView(u)
         if (!Usage.hasAccess(this)) {
@@ -1231,7 +1230,7 @@ class MainActivity : Activity() {
         val shc = LinearLayout(this)
         shc.orientation = LinearLayout.VERTICAL
         shc.addView(tv("📣 Lịch học & thông báo", 16f, true))
-        shc.addView(tv("Việc chưa xong hôm qua được giữ lại, đánh dấu đỏ · giữ lâu để xoá", 12f, false, mut))
+        shc.addView(tv("Việc chưa xong được giữ lại, đánh dấu đỏ", 12f, false, mut))
         sh.addView(shc, LinearLayout.LayoutParams(0, -2, 1f))
         sc.addView(sh)
         val note = RemoteConfig.notice(this)
