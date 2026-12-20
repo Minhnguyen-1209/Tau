@@ -1,0 +1,42 @@
+name: Build Tau Windows (web)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "desktop-web/**"
+      - "web/**"
+      - ".github/workflows/desktop-web.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Dựng giao diện web (dùng chung trang với Android)
+        shell: bash
+        run: |
+          python ../web/build.py
+          mkdir -p app && cp -r ../web/dist/* app/
+      - name: Install
+        run: npm install
+      - name: Build portable exe
+        run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Publish (pre-release)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: webwin-v${{ github.run_number }}
+          name: "[WINDOWS] Tau Windows (web) ${{ github.run_number }}"
+          prerelease: true
+          files: desktop-web/dist/Tau-Windows-Web.exe
