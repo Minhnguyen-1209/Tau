@@ -50,32 +50,38 @@ class StickerOverlay(private val ctx: Context) {
 
     /** Gọi định kỳ: bật, tắt hoặc đổi cỡ nút theo cài đặt. */
     private var wfx: WeatherFx? = null
-    private var wfxAt = 0L
+    private var wfxHide: Runnable? = null
 
-    /** Hiệu ứng thời tiết toàn màn hình trên mọi app (tuỳ chọn), không nhận chạm. */
-    private fun syncFx() {
-        val on = pr().getBoolean("wx_global", false)
-        if (!on) { wfx?.let { try { wm.removeView(it) } catch (_: Throwable) {} }; wfx = null; return }
-        if (wfx == null) {
-            val v = WeatherFx(ctx); v.alpha = 0.8f
-            val p = lp(-1, -1, false)
-            p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-            try { wm.addView(v, p); wfx = v; wfxAt = 0 } catch (t: Throwable) { Store.dbg(ctx, "hiệu ứng thời tiết lỗi: ${t.message}"); return }
-        }
-        val m = pr().getString("wx_mode", "auto") ?: "auto"
-        if (m != "auto" && m != "off") { wfx?.mode = m; return }
-        val city = pr().getString("wx_city", "Hà Nội") ?: "Hà Nội"
-        val c0 = try { org.json.JSONObject(pr().getString("wx_cache", "{}") ?: "{}") } catch (e: Exception) { org.json.JSONObject() }
-        val hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        wfx?.mode = if (c0.optString("q") == city && c0.has("mode")) c0.optString("mode") else if (hr in 6..17) "sun" else "stars"
-        if (System.currentTimeMillis() - wfxAt > 30 * 60000L) {
-            wfxAt = System.currentTimeMillis()
-            Thread { WeatherFx.fetch(ctx, city) }.start()
-        }
+    private fun dropFx() {
+        wfxHide?.let { h.removeCallbacks(it) }; wfxHide = null
+        wfx?.let { try { wm.removeView(it) } catch (_: Throwable) {} }; wfx = null
     }
 
+    /** Hiệu ứng thời tiết toàn màn hình, chỉ hiện vài giây cùng lúc với nhãn dán. */
+    private fun showFx() {
+        if (!pr().getBoolean("wx_global", false)) return
+        dropFx()
+        val m0 = pr().getString("wx_mode", "auto") ?: "auto"
+        var m = m0
+        val city = pr().getString("wx_city", "Hà Nội") ?: "Hà Nội"
+        if (m == "auto" || m == "off") {
+            val c0 = try { org.json.JSONObject(pr().getString("wx_cache", "{}") ?: "{}") } catch (e: Exception) { org.json.JSONObject() }
+            val hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            m = if (c0.optString("q") == city && c0.has("mode")) c0.optString("mode") else if (hr in 6..17) "sun" else "stars"
+            if (System.currentTimeMillis() - wfxAt > 30 * 60000L) { wfxAt = System.currentTimeMillis(); Thread { WeatherFx.fetch(ctx, city) }.start() }
+        }
+        val v = WeatherFx(ctx); v.mode = m; v.alpha = 0f
+        try { wm.addView(v, lp(-1, -1, false)); wfx = v } catch (t: Throwable) { Store.dbg(ctx, "hiệu ứng thời tiết lỗi: ${t.message}"); return }
+        v.animate().alpha(0.85f).setDuration(300).start()
+        val secs = pr().getInt("wx_secs", 3)
+        val r = Runnable { v.animate().alpha(0f).setDuration(500).withEndAction { if (wfx === v) dropFx() }.start() }
+        wfxHide = r
+        h.postDelayed(r, secs * 1000L)
+    }
+    private var wfxAt = 0L
+
     fun sync() {
-        try { if (wanted()) syncFx() else { wfx?.let { try { wm.removeView(it) } catch (_: Throwable) {} }; wfx = null } } catch (_: Throwable) {}
+        if (!pr().getBoolean("wx_global", false)) dropFx()
         if (!wanted()) { hide(); return }
         val size = dp(pr().getInt("st_fab", 46))
         if (fab == null) show(size) else if (fabLp?.width != size) { fabLp?.width = size; fabLp?.height = size; try { wm.updateViewLayout(fab, fabLp) } catch (_: Throwable) {} }
@@ -236,6 +242,7 @@ class StickerOverlay(private val ctx: Context) {
     /** Nhãn dán hiện ra: kéo thẳng nó tới chỗ muốn, vị trí được nhớ cho lần sau. */
     fun showEmote(f: String) {
         val bm = thumb(f, 1) ?: return
+        showFx()
         emote?.let { try { wm.removeView(it) } catch (_: Throwable) {} }
         val size = dp(pr().getInt("st_big", 170))
         val iv = ImageView(ctx); iv.setImageBitmap(bm)
@@ -319,7 +326,7 @@ class StickerOverlay(private val ctx: Context) {
     }
 
     fun hide() {
-        wfx?.let { try { wm.removeView(it) } catch (_: Throwable) {} }; wfx = null
+        dropFx()
         endPlace()
         closeBar()
         emote?.let { try { wm.removeView(it) } catch (_: Throwable) {} }; emote = null

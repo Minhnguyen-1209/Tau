@@ -1880,7 +1880,11 @@ class MainActivity : Activity() {
                 buildStickers()
             }
         })
-        hb.addView(tv("Kiểu hiệu ứng (mưa, tuyết, nắng…) chọn trong Cài đặt → Hiệu ứng thời tiết. Hiện cùng lúc với nút ✿, đè lên mọi app nhưng vẫn chạm xuyên qua được.", 12f, false, mut))
+        val wsec = Store.p(this).getInt("wx_secs", 3)
+        hb.addView(btn("Hiệu ứng hiện bao nhiêu giây: $wsec giây") {
+            askSec("Hiệu ứng thời tiết hiện bao nhiêu giây", wsec, 1, 30) { Store.p(this).edit().putInt("wx_secs", it).apply(); buildStickers() }
+        })
+        hb.addView(tv("Hiệu ứng chỉ hiện vài giây mỗi khi một nhãn dán hiện ra, rồi tự tắt. Kiểu (mưa, tuyết, nắng…) chọn trong Cài đặt → Hiệu ứng thời tiết. Chạm vẫn xuyên qua được.", 12f, false, mut))
         val stOv = Settings.canDrawOverlays(this)
         val stSvc = MonitorService.inst != null
         val stOn = MonitorService.inst?.stickerShown() == true
