@@ -1214,6 +1214,9 @@ class MainActivity : Activity() {
             }.start()
         }
 
+        val go = btn("▶  Bắt đầu tập trung") { showTab(1) }
+        ll.addView(go, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(12) })
+        updateRow(ll)
         homeTop(ll)
         homeWeb(ll)
 
@@ -2746,6 +2749,29 @@ class MainActivity : Activity() {
         ll.addView(c)
     }
 
+    private fun checkUpdateNow() {
+        Toast.makeText(this, "Đang kiểm tra...", Toast.LENGTH_SHORT).show()
+        Thread {
+            val has = Updater.check(applicationContext, true)
+            runOnUiThread {
+                Toast.makeText(this, if (has) "Có bản mới v${Updater.newVer(this)}" else if ((Store.p(this).getString("upd_err", "") ?: "").isEmpty()) "Bạn đang dùng bản mới nhất" else "Không kiểm tra được, kiểm tra mạng", Toast.LENGTH_LONG).show()
+                if (tab == 10) buildHome() else refresh()
+                if (tab == 9) buildSettings()
+            }
+        }.start()
+    }
+
+    /** Dòng cập nhật gọn: có bản mới thì hiện thẻ tải ngay, không thì chỉ một dòng phiên bản + kiểm tra. */
+    private fun updateRow(ll: LinearLayout) {
+        if (Updater.available(this)) { updateBanner(ll); return }
+        val ue = Store.p(this).getString("upd_err", "") ?: ""
+        val t = tv("v${Updater.cur(this)} · " + (if (ue.isNotEmpty()) "không kiểm tra được (mạng?) · " else "") + "Kiểm tra cập nhật ›", 12f, true, deep)
+        t.gravity = Gravity.CENTER
+        t.setPadding(0, dp(10), 0, dp(4))
+        t.setOnClickListener { checkUpdateNow() }
+        ll.addView(t, LinearLayout.LayoutParams(-1, -2))
+    }
+
     private fun updateBanner(ll: LinearLayout) {
         if (!Updater.available(this)) return
         val c = card()
@@ -3161,8 +3187,7 @@ class MainActivity : Activity() {
             wc.addView(tv("● Tau chưa sẵn sàng chặn app", 15f, true, Color.RED))
             wc.addView(tv("Bộ theo dõi chưa chạy hoặc thiếu quyền. Mở Cài đặt để khởi động và cấp quyền.", 12f, false, mut))
             wc.addView(btn("Mở Cài đặt") { showTab(9) })
-            ll.addView(wc)
-        }
+            }
 
         val active = Store.focusEnd(this) > System.currentTimeMillis()
         val tc = card()
@@ -3497,8 +3522,8 @@ class MainActivity : Activity() {
         val ttl = tv("Cài đặt", 22f, true)
         ttl.setPadding(0, dp(8), 0, dp(10))
         ll.addView(ttl)
-        val alm = card()
-        alm.addView(tv("Nhắc việc kiểu báo thức", 15f, true))
+        updateRow(ll)
+        val alm = foldCard(ll, "Nhắc việc kiểu báo thức", "Mở toàn màn hình như báo thức thật")
         alm.addView(tv("Khi đến giờ nhắc, Tau mở toàn màn hình, bật chuông và rung như báo thức thật để bạn không bỏ lỡ.", 12f, false, mut))
         val asw = Switch(this)
         asw.text = "Bật nhắc việc toàn màn hình"
@@ -3508,9 +3533,7 @@ class MainActivity : Activity() {
         alm.addView(asw)
         alm.addView(btn("Thử ngay") { Notif.alarm(this, 4999, "Thử nhắc việc", "Đây là thông báo toàn màn hình của Tau.") })
         alm.addView(tv("Muốn hiện được khi đang dùng app khác hoặc khoá màn hình, hãy cấp quyền \"Hiển thị trên các ứng dụng khác\" và cho phép \"Thông báo toàn màn hình\" trong cài đặt app Tau.", 12f, false, mut))
-        ll.addView(alm)
-        val wc = card()
-        wc.addView(tv("Hiệu ứng thời tiết", 15f, true))
+        val wc = foldCard(ll, "Hiệu ứng thời tiết", "Mưa, tuyết, nắng, mây, sao")
         wc.addView(tv("Mưa, tuyết, nắng, mây, sao nhẹ nhàng phía sau trang chủ. \"Tự động\" lấy thời tiết thật theo thành phố (cần mạng, không cần quyền vị trí).", 12f, false, mut))
         val wcur = Store.p(this).getString("wx_mode", "auto") ?: "auto"
         val wopts = listOf("off" to "Tắt", "auto" to "Tự động", "rain" to "🌧 Mưa", "snow" to "❄ Tuyết", "sun" to "☀ Nắng", "cloud" to "☁ Mây", "stars" to "✨ Sao")
@@ -3539,8 +3562,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Đã lưu: $v", Toast.LENGTH_SHORT).show()
         })
         ll.addView(wc)
-        val nc2 = card()
-        nc2.addView(tv("Nhắc việc chưa làm", 15f, true))
+        val nc2 = foldCard(ll, "Nhắc việc chưa làm", "Nhắc lại đều đặn khi còn việc dở")
         nc2.addView(tv("Tau nhắc lại đều đặn khi còn việc chưa xong (từ 7:00 đến 23:00). Chọn khoảng cách giữa các lần nhắc.", 12f, false, mut))
         val nrow = LinearLayout(this)
         val opts = intArrayOf(0, 15, 30, 60, 120)
@@ -3556,12 +3578,9 @@ class MainActivity : Activity() {
             nrow.addView(b, lp2)
         }
         nc2.addView(nrow, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(10) })
-        ll.addView(nc2)
-        val dc = card()
-        dc.addView(tv("Tệp tải xuống", 15f, true))
+        val dc = foldCard(ll, "Tệp tải xuống", "Xem, mở và dọn thư mục Tải xuống")
         dc.addView(tv("Xem, mở và dọn tệp trong thư mục Tải xuống.", 12f, false, mut))
         dc.addView(btn("Mở trình quản lý tệp") { showTab(8) })
-        ll.addView(dc)
         val st = card()
         val running = monitorOn()
         st.addView(
@@ -3629,19 +3648,6 @@ class MainActivity : Activity() {
         val err = Store.p(this).getString("last_err", null)
         if (err != null) dg.addView(tv("Lỗi gần nhất: $err", 12f, false, Color.RED))
         dg.addView(tv("Ô thời gian: " + (Store.p(this).getString("pill_state", null) ?: "chưa có thông tin"), 12f, false, mut))
-        dg.addView(tv("Phiên bản: v${Updater.cur(this)}" + (if (Updater.newVer(this) > 0) " · mới nhất trên GitHub: v${Updater.newVer(this)}" else ""), 12f, false, mut))
-        val ue = Store.p(this).getString("upd_err", "") ?: ""
-        if (ue.isNotEmpty()) dg.addView(tv("Kiểm tra cập nhật lỗi: $ue (có thể do mất mạng)", 12f, false, Color.RED))
-        dg.addView(btn("Kiểm tra cập nhật") {
-            Toast.makeText(this, "Đang kiểm tra...", Toast.LENGTH_SHORT).show()
-            Thread {
-                val has = Updater.check(applicationContext, true)
-                runOnUiThread {
-                    Toast.makeText(this, if (has) "Có bản mới v${Updater.newVer(this)}" else if ((Store.p(this).getString("upd_err", "") ?: "").isEmpty()) "Bạn đang dùng bản mới nhất" else "Không kiểm tra được, kiểm tra mạng", Toast.LENGTH_LONG).show()
-                    refresh()
-                }
-            }.start()
-        })
         val dl = Store.dbgText(this)
         dg.addView(tv("Nhật ký chặn (mới nhất ở dưới):\n" + (if (dl.isEmpty()) "(trống)" else dl.split("\n").takeLast(40).joinToString("\n")), 10f, false, mut))
         dg.addView(btn("Sao chép nhật ký chặn") {
