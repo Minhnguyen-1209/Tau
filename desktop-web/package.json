@@ -4,13 +4,33 @@
   "description": "Tau cho Windows (bản web trong cửa sổ Electron)",
   "main": "app.js",
   "private": true,
-  "scripts": { "dist": "electron-builder --win portable --publish never" },
+  "scripts": {
+    "dist": "electron-builder --win portable --publish never"
+  },
   "build": {
     "appId": "com.cuatoi.tau.webdesktop",
     "productName": "Tau",
-    "files": ["app.js", "app/**"],
-    "win": { "target": ["portable"] },
-    "portable": { "artifactName": "Tau-Windows-Web.exe" }
+    "files": [
+      "app.js",
+      "preload.js",
+      "block.html",
+      "icon.png",
+      "build-info.json",
+      "lib/**",
+      "app/**"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "icon.ico"
+    },
+    "portable": {
+      "artifactName": "Tau-Windows-Web.exe"
+    }
   },
-  "devDependencies": { "electron": "33.2.1", "electron-builder": "25.1.8" }
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  }
 }

@@ -69,6 +69,8 @@ input[type=text],input[type=number]{width:100%;padding:10px;border:1px solid var
   <section class="view" id="v-focus"></section>
   <section class="view" id="v-life"></section>
   <section class="view" id="v-set"></section>
+  <section class="view" id="v-stats"></section>
+  <section class="view" id="v-limits"></section>
   <section class="view" id="v-sub"><div id="subh"><button id="subb">← Quay lại</button><b id="subt"></b></div><iframe id="subf"></iframe></section>
  </div><nav id="bar"></nav></div>
  <canvas id="fx"></canvas><div id="toast"></div><div id="modal"><div class="box" id="mbox"></div></div>
@@ -96,9 +98,37 @@ var m0='phone';try{m0=localStorage.getItem('tauw_mode')||(innerWidth>900?'pc':'p
 var cur='home',subFrom='life';
 function go(v){cur=v;document.querySelectorAll('.view').forEach(function(e){e.classList.remove('on')});$('v-'+v).classList.add('on');
  document.querySelectorAll('[data-nav]').forEach(function(b){b.classList.toggle('on',b.dataset.nav===v||(v==='sub'&&b.dataset.nav==='life'))});
- if(v==='home')drawHome();if(v==='focus')drawFocus();if(v==='life')drawLife();if(v==='set')drawSet();fxRun(v==='home')}
+ if(v==='home')drawHome();if(v==='focus')drawFocus();if(v==='life')drawLife();if(v==='set')drawSet();if(v==='stats')drawStats();if(v==='limits')drawLimits();fxRun(v==='home')}
 NAV.forEach(function(n){var b=document.createElement('button');b.className='nb';b.dataset.nav=n[0];b.innerHTML=n[1]+' '+n[2];b.onclick=function(){go(n[0])};$('side').appendChild(b);
  var c=document.createElement('button');c.dataset.nav=n[0];c.innerHTML='<b>'+n[1]+'</b>'+n[2];c.onclick=function(){go(n[0])};$('bar').appendChild(c)});
+var T=window.tauDesk||null;
+if(T){[['stats','📊','Thống kê máy tính'],['limits','⛔','Chặn & giới hạn']].forEach(function(n){var b=document.createElement('button');b.className='nb';b.dataset.nav=n[0];b.innerHTML=n[1]+' '+n[2];b.onclick=function(){go(n[0])};$('side').appendChild(b)})}
+function fmtSec(t){t=Math.round(t);if(t<60)return t+' giây';var h=Math.floor(t/3600),m=Math.floor(t%3600/60);return h?h+' giờ '+m+' phút':m+' phút'}
+function nm(s){return s.charAt(0).toUpperCase()+s.slice(1)}
+function drawStats(){T.usage().then(function(u){var h='<div class="in"><h1 class="t">Thống kê máy tính</h1>';
+ if(!u.supported){$('v-stats').innerHTML=h+'<div class="card">Đo thời gian dùng chương trình chỉ chạy trên Windows, và cần PowerShell hoạt động. Xem mục Nhật ký trong Cài đặt nếu không thấy số liệu.</div></div>';return}
+ var apps=Object.keys(u.today.apps).map(function(k){return[k,u.today.apps[k]]}).sort(function(a,b){return b[1]-a[1]}),mx=apps.length?apps[0][1]:1;
+ h+='<div class="card hero"><div class="l">HÔM NAY BẠN DÙNG MÁY</div><div class="v">'+fmtSec(u.today.total)+'</div><div class="s">Chỉ ghi tên chương trình đang ở trước và số giây</div></div><div class="card"><h3>Chương trình dùng nhiều nhất</h3>';
+ if(!apps.length)h+='<div class="mut">Chưa có dữ liệu. Cứ dùng máy bình thường, Tau sẽ ghi lại.</div>';
+ apps.slice(0,10).forEach(function(a){h+='<div style="margin-top:10px"><div style="display:flex"><span style="flex:1">'+esc(nm(a[0]))+'</span><span class="mut">'+fmtSec(a[1])+'</span></div><div style="height:8px;border-radius:4px;background:#F3E3D3;margin-top:3px"><div style="height:8px;border-radius:4px;background:var(--acc);width:'+Math.max(2,a[1]/mx*100)+'%"></div></div></div>'});
+ h+='</div><div class="card"><h3>7 ngày gần đây</h3><div class="wk">';var wm=Math.max.apply(null,u.week.map(function(d){return d.total}))||1;
+ u.week.forEach(function(d){h+='<div><b style="height:'+Math.round(d.total/wm*90)+'px" title="'+fmtSec(d.total)+'"></b>'+d.day.slice(8)+'/'+d.day.slice(5,7)+'</div>'});
+ $('v-stats').innerHTML=h+'</div></div><div class="mut">Tau không ghi tiêu đề cửa sổ, nội dung hay phím bấm, và không gửi đi đâu.</div></div>'})}
+var RL=[];
+function drawLimits(){T.rules().then(function(r){RL=r.rules;var h='<div class="in"><h1 class="t">Chặn & giới hạn</h1><div class="mut" style="margin-bottom:10px">Đặt số phút tối đa mỗi ngày cho từng chương trình (0 phút = chặn hẳn). Hết giờ, Tau phủ màn hình và bắt chờ vài giây, sau đó cho dùng một lúc ngắn.</div>';
+ if(!r.supported)h+='<div class="card">Chặn chương trình chỉ hoạt động trên Windows.</div>';
+ h+='<div class="card"><h3>Thời gian chờ</h3><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">Chờ <input type="number" id="cw" min="5" max="600" value="'+r.cd.wait+'" style="width:80px"> giây rồi được dùng <input type="number" id="co" min="10" max="3600" value="'+r.cd.open+'" style="width:90px"> giây <button class="btn sm" style="margin:0" id="cs">Lưu</button></div></div><div class="card"><h3>Danh sách</h3>';
+ if(!RL.length)h+='<div class="mut">Chưa có chương trình nào. Thêm ở bên dưới.</div>';
+ RL.forEach(function(x,i){var used=r.used[x.p]||0,pc=x.min===0?100:Math.min(100,used/Math.max(x.min*60,1)*100);
+  h+='<div style="margin-top:12px"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">'+esc(nm(x.p))+'</b><span class="mut">'+(x.min===0?'chặn hẳn':fmtSec(used)+' / '+x.min+'p')+' · mở '+(r.opens[x.p]||0)+' lần</span><input type="number" min="0" max="1440" value="'+x.min+'" data-i="'+i+'" style="width:70px"><button class="btn g sm" style="margin:0" data-d="'+i+'">✕</button></div><div style="height:8px;border-radius:4px;background:#F3E3D3;margin-top:4px"><div style="height:8px;border-radius:4px;background:'+(pc>=100?'var(--red)':'var(--acc)')+';width:'+pc+'%"></div></div></div>'});
+ h+='</div><div class="card"><h3>Thêm chương trình</h3><select id="la" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:12px;margin:6px 0"><option value="">Chọn từ chương trình đã dùng…</option>'+r.known.map(function(k){return'<option value="'+esc(k)+'">'+esc(nm(k))+'</option>'}).join('')+'</select><input type="text" id="lt" placeholder="…hoặc gõ tên tiến trình (bỏ đuôi .exe)"><div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="number" id="lm" min="0" max="1440" value="60" style="width:90px"> phút mỗi ngày (0 = chặn hẳn) <button class="btn sm" style="margin:0" id="lad">Thêm</button></div><div class="red" id="lerr" style="font-size:13px;margin-top:6px"></div><div class="mut" style="margin-top:6px">Tên là tên tiến trình trong Trình quản lý tác vụ. Chương trình hệ thống được bảo vệ, không chặn được. Người có quyền trên máy vẫn có thể thoát Tau để bỏ chặn; đây là công cụ tự kỷ luật.</div></div></div>';
+ $('v-limits').innerHTML=h;
+ $('cs').onclick=function(){T.cdSet({wait:$('cw').value,open:$('co').value}).then(function(){$('cs').textContent='Đã lưu'})};
+ document.querySelectorAll('#v-limits input[data-i]').forEach(function(e){e.onchange=function(){RL[+e.dataset.i].min=Math.max(0,parseInt(e.value)||0);T.rulesSet(RL).then(drawLimits)}});
+ document.querySelectorAll('#v-limits button[data-d]').forEach(function(b){b.onclick=function(){RL.splice(+b.dataset.d,1);T.rulesSet(RL).then(drawLimits)}});
+ $('lad').onclick=function(){var p=($('lt').value||$('la').value).trim().replace(/\.exe$/i,'');if(!p){$('lerr').textContent='Hãy chọn hoặc gõ tên chương trình.';return}
+  RL.push({p:p,min:Math.max(0,parseInt($('lm').value)||0)});T.rulesSet(RL).then(function(o){if(o.length<RL.length)$('lerr').textContent='Tên không hợp lệ, trùng, hoặc là chương trình hệ thống được bảo vệ.';else drawLimits()})}})}
+var UP=null;if(T){T.onUpd(function(o){UP=o;if(cur==='home')drawHome();if(cur==='set')drawSet()});}
 function openSub(k){var d=LIFE.filter(function(x){return x[0]===k})[0];$('subt').textContent=d[2];var f=$('subf');f.src='pages/'+d[3];
  f.onload=function(){try{var w=f.contentWindow;if(k==='games')w.TauGame={fullscreen:function(){},vibrate:function(){if(navigator.vibrate)navigator.vibrate(30)}};if(d[4]&&w.setMode)w.setMode(d[4])}catch(e){}};go('sub')}
 $('subb').onclick=function(){$('subf').src='about:blank';go('life')};
@@ -120,7 +150,8 @@ function drawHome(){var k=dk(),st=streak(),tm=focusMin(k),h='<div class="in"><h1
  h+='<div class="card"><h3>💚 Hôm nay bạn thấy thế nào?</h3><div class="faces">'+fs.map(function(f){return'<button class="'+(cur_!=null&&Math.abs(cur_-f[1])<=10?'on':'')+'" onclick="mood('+f[1]+')">'+f[0]+'</button>'}).join('')+'</div>';
  if(cur_!=null)h+='<div style="margin-top:8px;color:var(--deep);font-size:13px">'+(cur_>=75?'Một ngày tốt, cứ giữ nhịp.':cur_>=55?'Ổn. Nhớ uống nước và nghỉ giữa giờ.':'Hơi mệt. Hãy nghỉ sớm, giảm việc nặng.')+'</div>';h+='</div>';
  h+='<div class="card"><h3>📣 Việc cần làm</h3><div class="mut">Việc chưa xong hôm qua được giữ lại, đánh dấu đỏ</div><div id="tl"></div><div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="tin" placeholder="Thêm việc…"><button class="btn sm" style="margin:0" onclick="addTask()">Thêm</button></div></div></div>';
- $('v-home').innerHTML=h;taskList();$('tin').onkeydown=function(e){if(e.key==='Enter')addTask()};wxChip()}
+ $('v-home').innerHTML=h;taskList();$('tin').onkeydown=function(e){if(e.key==='Enter')addTask()};wxChip();
+ if(T)T.usage().then(function(u){if(u.supported){var v=document.querySelector('#v-home .hero .v'),l=document.querySelector('#v-home .hero .l'),s=document.querySelector('#v-home .hero .s');if(v){l.textContent='THỜI GIAN DÙNG MÁY HÔM NAY';v.textContent=fmtSec(u.today.total);s.textContent='Chạm để vào Thống kê';document.querySelector('#v-home .hero').onclick=function(){go('stats')}}}})}
 function mood(v){D.mood[dk()]=v;save();drawHome()}
 function addTask(){var v=$('tin').value.trim();if(!v)return;D.tasks.push({t:v,day:dk(),done:false});save();drawHome()}
 function taskList(){var k=dk(),cut=dk(addDays(-14));D.tasks=D.tasks.filter(function(t){return !(t.done&&t.day<cut)});
@@ -132,7 +163,9 @@ function cal(off){off=off||0;var d=new Date();d.setDate(1);d.setMonth(d.getMonth
  h+='<div class="card" style="margin-top:10px;background:#FFF6EC"><div class="big">🔥 '+streak()+' ngày liên tiếp</div><div class="mut">Kỷ lục '+bestStreak()+' ngày</div></div><div class="cal">'+['T2','T3','T4','T5','T6','T7','CN'].map(function(x){return'<b class="mut">'+x+'</b>'}).join('');
  for(var i=0;i<first;i++)h+='<span></span>';for(var j=1;j<=n;j++){var key=y+'-'+('0'+(m+1)).slice(-2)+'-'+('0'+j).slice(-2);h+='<i class="'+(focusMin(key)>0?'f ':'')+(key===dk()?'t':'')+'">'+j+'</i>'}
  modal(h+'</div>')}
-function updRow(){return'<div style="text-align:center;font-size:12px;font-weight:700;color:var(--deep);padding:0 0 12px;cursor:pointer" onclick="toast(\'Bản web luôn là bản mới nhất ('+VER+')\')">'+VER+' · Kiểm tra cập nhật ›</div>'}
+function updRow(){if(T){if(UP&&UP.available)return'<div class="card" style="background:#FFF1E6;border:2px solid var(--acc)"><b>Có bản Tau mới</b><div class="mut">Số '+UP.latest.build+' (bạn đang dùng số '+UP.current+')</div>'+(UP.canInstall?'<button class="btn" style="margin:8px 0 0" onclick="this.textContent=\'Đang tải…\';T.updInstall().then(function(r){if(!r.ok)toast(\'Lỗi: \'+r.msg)})">Tải và cài ngay</button>':'<div class="mut">Hãy tải lại tệp từ GitHub.</div>')+'</div>';
+ return'<div style="text-align:center;font-size:12px;font-weight:700;color:var(--deep);padding:0 0 12px;cursor:pointer" onclick="toast(\'Đang kiểm tra…\');T.updCheck().then(function(o){toast(o&&o.error?\'Không kiểm tra được (mạng?)\':o&&o.available?\'Có bản mới\':\'Bạn đang dùng bản mới nhất\')})">Tau Windows · Kiểm tra cập nhật ›</div>'}
+ return'<div style="text-align:center;font-size:12px;font-weight:700;color:var(--deep);padding:0 0 12px;cursor:pointer" onclick="toast(\'Bản web luôn là bản mới nhất ('+VER+')\')">'+VER+' · Kiểm tra cập nhật ›</div>'}
 /* ---- Tập trung ---- */
 var fcMin=25,ftick=null,fwait=null;
 function drawFocus(){var R=D.run;if(R)return drawRun();
@@ -165,10 +198,13 @@ function drawSet(){var W=[['off','Tắt'],['auto','Tự động'],['rain','🌧 
  var h='<div class="in"><h1 class="t">Cài đặt</h1>'+updRow();
  h+=fold('wx','Hiệu ứng thời tiết','Mưa, tuyết, nắng, mây, sao','<div class="mut">"Tự động" lấy thời tiết thật theo thành phố (cần mạng).</div><div class="chips">'+W.map(function(w){return'<button class="'+(SET.wx===w[0]?'on':'')+'" onclick="SET.wx=\''+w[0]+'\';save();wxApply();drawSet()">'+w[1]+'</button>'}).join('')+'</div><input type="text" id="cty" value="'+esc(SET.city)+'"><button class="btn sm" onclick="SET.city=$(\'cty\').value.trim()||\'Hà Nội\';D.wxc=null;save();wxApply();toast(\'Đã lưu: \'+SET.city)">Lưu thành phố</button>');
  h+=fold('fc','Tập trung','Chờ khi dừng ở chế độ nghiêm ngặt','<div class="mut">Số giây phải chờ trước khi dừng sớm:</div><input type="number" id="wt" min="5" max="600" value="'+SET.wait+'"><button class="btn sm" onclick="SET.wait=Math.max(5,parseInt($(\'wt\').value)||30);save();toast(\'Đã lưu\')">Lưu</button>');
+ if(T)h+=fold('win','Windows','Tự mở khi bật máy, khay hệ thống, nhật ký','<div id="wset" class="mut">Đang tải…</div><button class="btn g sm" onclick="T.logGet().then(function(t){$(\'lgt\').textContent=t||\'(chưa có lỗi nào được ghi)\'})">Xem nhật ký</button><button class="btn g sm" onclick="T.logOpen()">Mở thư mục</button><button class="btn g sm" onclick="if(this.dataset.c){T.usageReset();this.textContent=\'Đã xoá\';this.dataset.c=\'\'}else{this.dataset.c=1;this.textContent=\'Bấm lần nữa để xác nhận xoá thống kê\'}">Xoá thống kê máy</button><pre id="lgt" style="white-space:pre-wrap;font-size:11px;max-height:200px;overflow:auto"></pre>');
  h+=fold('nt','Nhắc việc','Chỉ có trên Android','<div class="mut">Báo thức toàn màn hình và nhắc việc chưa làm cần quyền hệ thống của Android, bản web không làm được.</div>');
  h+=fold('rs','Dữ liệu','Xoá dữ liệu bản web','<div class="mut">Dữ liệu chỉ nằm trong trình duyệt này.</div><button class="btn g sm" onclick="D.days={};D.tasks=[];D.mood={};D.use={};save();toast(\'Đã xoá\');drawSet()">Xoá chuỗi, việc và cảm xúc</button>');
  h+=fold('ab','Giới thiệu','Tau · Nguyễn Tuấn Minh','<div>Chủ sở hữu: <b>Nguyễn Tuấn Minh</b></div><div class="mut">✉ ripminh1209@gmail.com · © 2026. Bảo lưu mọi quyền.</div><div class="mut" style="margin-top:6px">Bản web để xem thử giao diện; bản thật nằm trên Android.</div>');
- $('v-set').innerHTML=h+'</div>'}
+ $('v-set').innerHTML=h+'</div>';
+ if(T&&$('wset'))T.settings().then(function(st){$('wset').innerHTML='<label style="display:flex;gap:8px;margin:6px 0"><input type="checkbox" id="o1" '+(st.autostart?'checked':'')+'> Tự mở Tau khi bật máy</label><label style="display:flex;gap:8px;margin:6px 0"><input type="checkbox" id="o2" '+(st.tray?'checked':'')+'> Đóng cửa sổ thì Tau vẫn chạy ở khay hệ thống (để tiếp tục đo thời gian)</label>';
+  var sv=function(){T.setSettings({autostart:$('o1').checked,tray:$('o2').checked})};$('o1').onchange=sv;$('o2').onchange=sv})}
 /* ---- Hiệu ứng thời tiết ---- */
 var fxMode='off',fxT=0,fxRAF=0,fxOn=false,fxP=[];var cv=$('fx'),cx=cv.getContext('2d');
 function fxSeed(){fxP=[];var n={rain:80,snow:60,stars:45,cloud:6}[fxMode]||0;for(var i=0;i<n;i++)fxP.push([Math.random(),Math.random(),.4+Math.random()*.6])}

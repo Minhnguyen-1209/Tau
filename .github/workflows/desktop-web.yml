@@ -27,6 +27,9 @@ jobs:
         run: |
           python ../web/build.py
           mkdir -p app && cp -r ../web/dist/* app/
+      - name: Ghi số bản
+        shell: bash
+        run: echo '{"build":${{ github.run_number }}}' > build-info.json
       - name: Install
         run: npm install
       - name: Build portable exe
