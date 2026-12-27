@@ -190,7 +190,7 @@ object Store {
         return if (w[0] <= w[1]) m in w[0] until w[1] else (m >= w[0] || m < w[1])
     }
 
-    fun warnMin(c: Context): Int = p(c).getInt("warn_min", 15)
+    fun warnMin(c: Context): Int = p(c).getInt("warn_min", 10)
 
     /* ----- Số lần bị chặn mỗi ngày ----- */
     fun blkAdd(c: Context, pkg: String) {
@@ -215,6 +215,16 @@ object Store {
     }
 
     /* ----- Lịch sử tập trung ----- */
+    /** Bắt đầu một phiên tập trung từ ngoài giao diện chính (hộp thoại hỏi). Trả về false nếu chưa chọn app cần chặn. */
+    fun startFocusNow(c: Context, minutes: Int): Boolean {
+        if (focusEnd(c) > System.currentTimeMillis()) return true
+        if (focusApps(c).isEmpty()) return false
+        p(c).edit().putLong("stop_req", 0L).apply()
+        focusBegin(c, System.currentTimeMillis(), minutes)
+        setFocusEnd(c, System.currentTimeMillis() + minutes * 60000L)
+        return true
+    }
+
     fun focusBegin(c: Context, start: Long, planned: Int) {
         p(c).edit().putLong("fc_start", start).putInt("fc_plan", planned).apply()
     }

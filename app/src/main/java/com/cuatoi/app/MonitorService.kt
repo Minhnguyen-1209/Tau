@@ -173,6 +173,19 @@ class MonitorService : Service() {
         } catch (t: Throwable) {
             Store.setErr(this, "pin: $t")
         }
+        try {
+            val rx2 = object : BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) {
+                    try { onWake(i.action == Intent.ACTION_USER_PRESENT) } catch (t: Throwable) { Store.dbg(c, "hỏi tập trung lỗi: ${t.message}") }
+                }
+            }
+            val f = IntentFilter(Intent.ACTION_USER_PRESENT)
+            f.addAction(Intent.ACTION_SCREEN_ON)
+            registerReceiver(rx2, f)
+            wakeRx = rx2
+        } catch (t: Throwable) {
+            Store.setErr(this, "wake: $t")
+        }
         // Nếu lần trước bị tắt giữa lúc đang tắt tiếng thì trả âm lượng lại
         if (Store.p(this).getBoolean("we_muted", false)) {
             muted = true
@@ -218,6 +231,7 @@ class MonitorService : Service() {
             batRx?.let { unregisterReceiver(it) }
         } catch (e: Exception) {
         }
+        try { wakeRx?.let { unregisterReceiver(it) } } catch (e: Exception) {}
         super.onDestroy()
     }
 
@@ -757,6 +771,21 @@ class MonitorService : Service() {
     private var syncAt = 0L
     private var updAt = 0L
     private var batRx: BroadcastReceiver? = null
+    private var wakeRx: BroadcastReceiver? = null
+
+    /** Mở máy: hỏi "tập trung bao nhiêu phút?" (sau khi mở khoá, hoặc ngay trên màn hình khoá). */
+    private fun onWake(unlocked: Boolean) {
+        val pr = Store.p(this)
+        val mode = pr.getInt("lock_ask", 0)
+        if (mode == 0 || (mode == 1 && !unlocked) || (mode == 2 && unlocked)) return
+        val now = System.currentTimeMillis()
+        if (Store.focusEnd(this) > now) return
+        if (pr.getString("lock_ask_off", "") == T.key(T.dayStart(now))) return
+        if (now - pr.getLong("lock_ask_at", 0L) < pr.getInt("lock_ask_gap", 20) * 60000L) return
+        if (!android.provider.Settings.canDrawOverlays(this)) return
+        pr.edit().putLong("lock_ask_at", now).apply()
+        h.postDelayed({ FocusAskActivity.launch(this, "unlock") }, 600)
+    }
     private var chgNotified = false
     private var hotAt = 0L
 
@@ -844,10 +873,18 @@ class MonitorService : Service() {
         if (now >= nextWarn) {
             val total = (now - (nextWarn - wm * 60000L)) / 60000L
             nextWarn += wm * 60000L
+            // Đang xem/nghe có chủ đích (người dùng đã chọn "đừng nhắc N phút") thì bỏ qua
+            if (now < Store.p(this).getLong("watch_until", 0L)) return
             val label = try {
                 packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
             } catch (e: Exception) {
                 pkg
+            }
+            if (Store.p(this).getBoolean("warn_dialog", true) && android.provider.Settings.canDrawOverlays(this) && screenOn() && Store.focusEnd(this) <= now) {
+                FocusAskActivity.launch(this, "long", label, total.toInt())
+                flashText = "⚠ $total phút liên tục"
+                flashUntil = now + 10000L
+                return
             }
             Notif.show(this, 95, "Dùng $label khá lâu rồi", "Bạn đã dùng liên tục khoảng $total phút. Hãy nghỉ tay, uống nước hoặc đứng dậy một chút.")
             flashText = "⚠ $total phút liên tục"

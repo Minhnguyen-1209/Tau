@@ -3388,16 +3388,50 @@ class MainActivity : Activity() {
         bc.addView(btn("Nghe tối đa: ${Store.p(this).getInt("listen_max", 45)} phút mỗi đêm") {
             askSec("Số phút nghe tối đa mỗi đêm", Store.p(this).getInt("listen_max", 45), 5, 240) { Store.p(this).edit().putInt("listen_max", it).apply(); buildFocus() }
         })
-        val nsw = Switch(this)
-        nsw.text = "Chặn YouTube Shorts"
-        nsw.textSize = 15f
-        nsw.isChecked = Store.p(this).getBoolean("yt_noshorts", false)
-        nsw.setOnCheckedChangeListener { _, v ->
-            Store.p(this).edit().putBoolean("yt_noshorts", v).apply()
-            if (v && AccessService.inst == null) Toast.makeText(this, "Cần bật Tau trong Cài đặt → Hỗ trợ tiếp cận để chặn Shorts", Toast.LENGTH_LONG).show()
+        bc.addView(tv("YouTube Shorts", 15f, true).also { it.setPadding(0, dp(12), 0, dp(4)) })
+        val smode = if (Store.p(this).getBoolean("yt_shorts_lock", false)) 2 else if (Store.p(this).getBoolean("yt_noshorts", false)) 1 else 0
+        val srow = LinearLayout(this)
+        for ((i, t) in listOf("Tắt", "Quay lại", "Khoá lướt").withIndex()) {
+            val sb = seg(t, i == smode) {
+                Store.p(this).edit().putBoolean("yt_noshorts", i == 1).putBoolean("yt_shorts_lock", i == 2).apply()
+                if (i > 0 && AccessService.inst == null) Toast.makeText(this, "Cần bật Tau trong Cài đặt → Hỗ trợ tiếp cận", Toast.LENGTH_LONG).show()
+                buildFocus()
+            }
+            val l = LinearLayout.LayoutParams(0, -2, 1f); l.rightMargin = dp(4)
+            srow.addView(sb, l)
         }
-        bc.addView(nsw)
-        bc.addView(tv("Khi mở Shorts, Tau tự quay lại. Cần bật dịch vụ trợ năng của Tau; nếu đã bật từ trước, hãy tắt rồi bật lại một lần để cấp quyền mới. Tau chỉ tìm khung giao diện Shorts, không đọc nội dung bạn xem.", 12f, false, mut))
+        bc.addView(srow)
+        bc.addView(tv(when (smode) {
+            1 -> "Khi mở Shorts, Tau tự quay lại."
+            2 -> "Vẫn xem được video Shorts đang mở nhưng không vuốt sang video khác được (Tau phủ một lớp chặn vuốt lên giữa màn hình, chạm vẫn dùng được). Hợp khi bạn chỉ muốn xem hoặc nghe một video."
+            else -> "Không can thiệp vào Shorts."
+        } + " Cần bật dịch vụ trợ năng của Tau; nếu đã bật từ trước, hãy tắt rồi bật lại một lần để cấp quyền mới. Tau chỉ tìm khung giao diện Shorts, không đọc nội dung bạn xem.", 12f, false, mut))
+
+        val ask = foldCard(ll, "Hỏi khi mở máy & dùng quá lâu", "Mở máy hỏi tập trung, 10 phút giải trí hỏi nghỉ hay tập trung")
+        val amode = Store.p(this).getInt("lock_ask", 0)
+        ask.addView(tv("Khi mở máy, hỏi \"tập trung bao nhiêu phút?\"", 13f, true).also { it.setPadding(0, dp(4), 0, dp(4)) })
+        val arow = LinearLayout(this)
+        for ((i, t) in listOf("Tắt", "Sau khi mở khoá", "Trên màn hình khoá").withIndex()) {
+            val sb = seg(t, i == amode) {
+                Store.p(this).edit().putInt("lock_ask", i).apply()
+                if (i > 0 && !Settings.canDrawOverlays(this)) Toast.makeText(this, "Cần cấp quyền hiển thị trên app khác cho Tau", Toast.LENGTH_LONG).show()
+                buildFocus()
+            }
+            val l = LinearLayout.LayoutParams(0, -2, 1f); l.rightMargin = dp(4)
+            arow.addView(sb, l)
+        }
+        ask.addView(arow)
+        ask.addView(tv("\"Trên màn hình khoá\" hiện hộp thoại ngay khi bạn bật màn hình, chưa cần mở khoá. Trên Xiaomi/HyperOS, bạn cần cho phép thêm \"Hiển thị trên màn hình khoá\" trong Cài đặt → Ứng dụng → Tau → Quyền khác.", 12f, false, mut))
+        ask.addView(btn("Hỏi tối đa mỗi ${Store.p(this).getInt("lock_ask_gap", 20)} phút") {
+            askSec("Cách nhau tối thiểu (phút)", Store.p(this).getInt("lock_ask_gap", 20), 1, 240) { Store.p(this).edit().putInt("lock_ask_gap", it).apply(); buildFocus() }
+        })
+        val dsw = Switch(this)
+        dsw.text = "Dùng giải trí quá lâu thì hiện hộp thoại"
+        dsw.textSize = 15f
+        dsw.isChecked = Store.p(this).getBoolean("warn_dialog", true)
+        dsw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("warn_dialog", v).apply() }
+        ask.addView(dsw)
+        ask.addView(tv("Sau ${Store.warnMin(this)} phút dùng liên tục một app giải trí, Tau hỏi: tập trung, nghỉ tiếp, hoặc \"đang xem/nghe có chủ đích\" để không bị nhắc thêm 30/60/120 phút. Số phút đổi trong Cài đặt.", 12f, false, mut))
 
         val gc = foldCard(ll, "Mục tiêu mỗi ngày")
         gc.addView(tv("Đặt tổng số phút tối đa dùng điện thoại mỗi ngày. Vượt thì Tau báo, đạt liên tiếp nhiều ngày thì có chuỗi ở tab Thời gian.", 12f, false, mut))
