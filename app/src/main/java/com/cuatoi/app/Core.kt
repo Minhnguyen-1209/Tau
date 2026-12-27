@@ -578,9 +578,9 @@ object Notif {
     private const val CH = "tau_main"
 
     /** Nhắc việc kiểu báo thức: toàn màn hình, chuông và rung. Vẫn có thông báo thường làm dự phòng. */
-    fun alarm(c: Context, id: Int, title: String, text: String) {
+    fun alarm(c: Context, id: Int, title: String, text: String, force: Boolean = false) {
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (!Store.p(c).getBoolean("big_alert", true)) { show(c, id, title, text); return }
+        if (!force && !Store.p(c).getBoolean("big_alert", true)) { show(c, id, title, text); return }
         val ch = NotificationChannel(AlarmActivity.CH_FULL, "Báo thức nhắc việc", NotificationManager.IMPORTANCE_HIGH)
         ch.setSound(null, null)
         ch.enableVibration(false)
@@ -772,6 +772,7 @@ class BootReceiver : BroadcastReceiver() {
         Nag.schedule(c)
         Health.scheduleAll(c)
         Reminders.restore(c)
+        Notifs.restore(c)
         if (i.action == Intent.ACTION_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED) MonitorService.start(c)
     }
 }
@@ -934,5 +935,128 @@ class NagReceiver : BroadcastReceiver() {
             }
         } catch (_: Throwable) {}
         Nag.schedule(c)
+    }
+}
+
+
+/* ---------- Thông báo tự tạo (kèm ghi chú, việc con, lặp lại, ghim) ---------- */
+object Notifs {
+    private fun pr(c: Context) = Store.p(c)
+
+    fun load(c: Context): JSONArray = try { JSONArray(pr(c).getString("notifs", "[]") ?: "[]") } catch (e: Exception) { JSONArray() }
+
+    fun save(c: Context, a: JSONArray) { pr(c).edit().putString("notifs", a.toString()).apply() }
+
+    fun find(c: Context, id: String): JSONObject? {
+        val a = load(c)
+        for (i in 0 until a.length()) if (a.getJSONObject(i).optString("id") == id) return a.getJSONObject(i)
+        return null
+    }
+
+    /** Thời điểm kế tiếp (sau mốc `after`) thông báo sẽ kêu, 0 nếu không còn. */
+    fun next(n: JSONObject, after: Long): Long {
+        val w = n.optLong("w", 0L)
+        if (w <= 0L) return 0L
+        val rep = n.optInt("rep", 0)
+        if (rep == 0) return if (w > after) w else 0L
+        val base = java.util.Calendar.getInstance(); base.timeInMillis = w
+        val hh = base.get(java.util.Calendar.HOUR_OF_DAY); val mm = base.get(java.util.Calendar.MINUTE)
+        val mask = n.optInt("days", 0)
+        val d = java.util.Calendar.getInstance(); d.timeInMillis = after
+        for (i in 0..8) {
+            val x = java.util.Calendar.getInstance()
+            x.timeInMillis = d.timeInMillis
+            x.add(java.util.Calendar.DAY_OF_YEAR, i)
+            x.set(java.util.Calendar.HOUR_OF_DAY, hh); x.set(java.util.Calendar.MINUTE, mm); x.set(java.util.Calendar.SECOND, 0); x.set(java.util.Calendar.MILLISECOND, 0)
+            val dow = x.get(java.util.Calendar.DAY_OF_WEEK) - 1
+            if (x.timeInMillis > after && x.timeInMillis >= w - 60000L && (rep == 1 || (mask shr dow) and 1 == 1)) return x.timeInMillis
+        }
+        return 0L
+    }
+
+    private fun alarmPi(c: Context, id: String): PendingIntent {
+        val i = Intent(c, NotifReceiver::class.java).putExtra("id", id)
+        return PendingIntent.getBroadcast(c, 20000 + (id.hashCode() and 0xFFFFF), i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    private fun am(c: Context) = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+
+    fun pinId(id: String) = 6000 + (id.hashCode() and 0xFFFF)
+
+    fun schedule(c: Context, n: JSONObject) {
+        val id = n.getString("id")
+        am(c).cancel(alarmPi(c, id))
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (!n.optBoolean("on", true)) { nm.cancel(pinId(id)); return }
+        val t = next(n, System.currentTimeMillis())
+        if (t > 0L) {
+            val show = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            try { am(c).setAlarmClock(AlarmManager.AlarmClockInfo(t, show), alarmPi(c, id)) } catch (e: Exception) { Store.dbg(c, "đặt giờ thông báo lỗi: ${e.message}") }
+        }
+        if (n.optBoolean("pin", false)) pin(c, n) else nm.cancel(pinId(id))
+    }
+
+    fun cancel(c: Context, id: String) {
+        am(c).cancel(alarmPi(c, id))
+        (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(pinId(id))
+    }
+
+    fun restore(c: Context) {
+        val a = load(c)
+        for (i in 0 until a.length()) try { schedule(c, a.getJSONObject(i)) } catch (_: Exception) {}
+    }
+
+    private fun bodyText(n: JSONObject): String {
+        val sb = StringBuilder(n.optString("b", ""))
+        val s = n.optJSONArray("subs")
+        if (s != null) for (i in 0 until s.length()) {
+            val o = s.getJSONObject(i)
+            if (sb.isNotEmpty()) sb.append('\n')
+            sb.append(if (o.optBoolean("d")) "☑ " else "☐ ").append(o.optString("t"))
+        }
+        return sb.toString()
+    }
+
+    /** Ghim ghi chú lên khay thông báo (không tự mất, xem nhanh khi kéo xuống). */
+    fun pin(c: Context, n: JSONObject) {
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(NotificationChannel("tau_pin", "Ghi chú ghim", NotificationManager.IMPORTANCE_LOW))
+        val open = PendingIntent.getActivity(c, 1, Intent(c, NotifsActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val txt = bodyText(n).ifEmpty { "Ghi chú" }
+        val b = Notification.Builder(c, "tau_pin")
+            .setSmallIcon(R.drawable.ic_tau_fg)
+            .setContentTitle(n.optString("t", "Ghi chú"))
+            .setContentText(txt.lineSequence().firstOrNull() ?: "")
+            .setStyle(Notification.BigTextStyle().bigText(txt))
+            .setColor(0xFFC2410C.toInt())
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(open)
+        nm.notify(pinId(n.getString("id")), b.build())
+    }
+
+    /** Đến giờ: báo (thường hoặc báo thức toàn màn hình), rồi hẹn lần kế tiếp nếu có lặp. */
+    fun fire(c: Context, id: String) {
+        val a = load(c)
+        for (i in 0 until a.length()) {
+            val n = a.getJSONObject(i)
+            if (n.optString("id") != id) continue
+            if (!n.optBoolean("on", true)) return
+            val title = n.optString("t", "Thông báo")
+            val text = bodyText(n)
+            val nid = 3000 + (id.hashCode() and 0xFFFF)
+            if (n.optBoolean("alarm", false)) Notif.alarm(c, nid, title, text, true) else Notif.show(c, nid, title, text)
+            if (n.optInt("rep", 0) == 0) { n.put("on", false); n.put("fired", System.currentTimeMillis()) }
+            save(c, a)
+            schedule(c, n)
+            return
+        }
+    }
+}
+
+class NotifReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        val id = i.getStringExtra("id") ?: return
+        try { Notifs.fire(c, id) } catch (e: Exception) { Store.dbg(c, "thông báo lỗi: ${e.message}") }
     }
 }

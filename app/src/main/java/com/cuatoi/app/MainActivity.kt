@@ -1078,96 +1078,69 @@ class MainActivity : Activity() {
     }
 
     /** Việc chưa làm, mục tiêu và ghi chú gần đây (dữ liệu do trang Ghi chú gửi sang). */
+    /** Mục tiêu hôm nay (làm ngay trên trang chủ) và thông báo sắp tới. */
+    private fun goalsToday(): JSONArray {
+        val k = T.key(T.dayStart(System.currentTimeMillis()))
+        return try {
+            val o = JSONObject(Store.p(this).getString("goals_today", "{}") ?: "{}")
+            if (o.optString("day") == k) o.optJSONArray("items") ?: JSONArray() else JSONArray()
+        } catch (e: Exception) { JSONArray() }
+    }
+
+    private fun saveGoals(a: JSONArray) {
+        Store.p(this).edit().putString("goals_today", JSONObject().put("day", T.key(T.dayStart(System.currentTimeMillis()))).put("items", a).toString()).apply()
+    }
+
     private fun homeWeb(ll: LinearLayout) {
-        val j = try { JSONObject(Store.p(this).getString("home_data", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
-        val open = j.optJSONArray("open") ?: JSONArray()
-        val goals = j.optJSONArray("goals") ?: JSONArray()
-        val rec = j.optJSONArray("recent") ?: JSONArray()
-        val go = { life3Parent = 10; showTab(3) }
         val now = System.currentTimeMillis()
-        val fmt = java.text.SimpleDateFormat("HH:mm d/M", java.util.Locale("vi"))
-
-        fun head(c: LinearLayout, icon: String, title: String, chipText: String, chipCol: Int) {
-            val h = LinearLayout(this)
-            h.gravity = Gravity.CENTER_VERTICAL
-            h.addView(tv("$icon $title", 16f, true), LinearLayout.LayoutParams(0, -2, 1f))
-            if (chipText.isNotEmpty()) {
-                val ch = tv(chipText, 12f, true, chipCol)
-                ch.setPadding(dp(10), dp(5), dp(10), dp(5))
-                val g = GradientDrawable()
-                g.setColor(Color.parseColor("#F8E7D7"))
-                g.cornerRadius = dp(12).toFloat()
-                ch.background = g
-                h.addView(ch)
-            }
-            c.addView(h)
+        // Thông báo sắp tới
+        val all = Notifs.load(this)
+        val up = (0 until all.length()).map { all.getJSONObject(it) }.filter { it.optBoolean("on", true) && Notifs.next(it, now) > 0L }.sortedBy { Notifs.next(it, now) }
+        val nc = card()
+        val nh = LinearLayout(this); nh.gravity = Gravity.CENTER_VERTICAL
+        nh.addView(tv("🔔 Thông báo sắp tới", 16f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        nh.addView(seg("Mở", false) { startActivity(Intent(this, NotifsActivity::class.java)) })
+        nc.addView(nh)
+        if (up.isEmpty()) nc.addView(tv("Chưa có thông báo nào. Chạm \"Mở\" để tự tạo thông báo hoặc ghi chú.", 13f, false, mut).also { it.setPadding(0, dp(6), 0, 0) })
+        val f = java.text.SimpleDateFormat("EEE d/M HH:mm", java.util.Locale("vi"))
+        for (n in up.take(2)) {
+            val r = LinearLayout(this); r.orientation = LinearLayout.VERTICAL; r.setPadding(dp(12), dp(8), dp(12), dp(8))
+            r.background = GradientDrawable().apply { setColor(Color.parseColor("#FFF6EC")); cornerRadius = dp(14).toFloat() }
+            r.addView(tv(n.optString("t"), 14f, true))
+            r.addView(tv(f.format(java.util.Date(Notifs.next(n, now))) + if (n.optInt("rep") > 0) " · lặp lại" else "", 12f, false, mut))
+            nc.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
         }
-
-        // Việc chưa làm
-        val oc = card()
-        var late = 0
-        for (i in 0 until open.length()) { val w = open.getJSONObject(i).optLong("w"); if (w in 1 until now) late++ }
-        head(oc, "⏰", "Chưa làm & sắp tới", if (open.length() == 0) "Trống" else "${open.length()} việc", if (late > 0) Color.parseColor("#B91C1C") else deep)
-        if (open.length() == 0) {
-            oc.addView(tv("Không còn việc nào đang chờ. Thêm việc cần nhớ trong Ghi chú.", 13f, false, mut))
-        } else {
-            for (i in 0 until minOf(open.length(), 2)) {
-                val o = open.getJSONObject(i)
-                val w = o.optLong("w")
-                val row = LinearLayout(this)
-                row.orientation = LinearLayout.VERTICAL
-                row.setPadding(dp(12), dp(9), dp(12), dp(9))
-                val rg = GradientDrawable()
-                rg.cornerRadius = dp(14).toFloat()
-                rg.setColor(Color.parseColor(if (w in 1 until now) "#FDE8E8" else "#FFF6EC"))
-                row.background = rg
-                row.addView(tv(o.optString("t"), 15f, true))
-                if (w > 0) row.addView(tv((if (w < now) "Quá hạn · " else "Hẹn · ") + fmt.format(java.util.Date(w)), 12f, false, if (w < now) Color.parseColor("#B91C1C") else mut))
-                val lp = LinearLayout.LayoutParams(-1, -2)
-                lp.topMargin = dp(8)
-                oc.addView(row, lp)
-            }
-            if (open.length() > 2) oc.addView(tv("và ${open.length() - 2} việc khác…", 12f, false, mut))
-        }
-        oc.setOnClickListener { go() }
-        if (open.length() > 0) ll.addView(oc)
+        nc.setOnClickListener { startActivity(Intent(this, NotifsActivity::class.java)) }
+        ll.addView(nc)
 
         // Mục tiêu hôm nay
         val gc = card()
+        val goals = goalsToday()
         var gd = 0
         for (i in 0 until goals.length()) if (goals.getJSONObject(i).optBoolean("d")) gd++
-        head(gc, "🎯", "Mục tiêu hôm nay", if (goals.length() == 0) "Chưa đặt" else "$gd/${goals.length()}", deep)
-        if (goals.length() == 0) {
-            gc.addView(tv("Chạm để đặt mục tiêu cho hôm nay.", 13f, false, mut))
-        } else {
-            val bar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
-            bar.max = goals.length()
-            bar.progress = gd
-            bar.progressTintList = android.content.res.ColorStateList.valueOf(orange)
-            val bl = LinearLayout.LayoutParams(-1, dp(8))
-            bl.topMargin = dp(10)
-            gc.addView(bar, bl)
-            val nx = (0 until goals.length()).map { goals.getJSONObject(it) }.firstOrNull { !it.optBoolean("d") }
-        }
-        gc.setOnClickListener { go() }
-        if (goals.length() > 0) ll.addView(gc)
-
-        // Ghi chú gần đây
-        val nc = card()
-        head(nc, "📝", "Ghi chú gần đây", "", deep)
-        if (rec.length() == 0) {
-            nc.addView(tv("Chưa có ghi chú nào.", 13f, false, mut))
-        } else {
-            for (i in 0 until minOf(rec.length(), 2)) {
-                val o = rec.getJSONObject(i)
-                val col = LinearLayout(this)
-                col.orientation = LinearLayout.VERTICAL
-                col.setPadding(0, dp(8), 0, 0)
-                col.addView(tv(o.optString("t"), 14f, true))
-                nc.addView(col)
+        val gh = LinearLayout(this); gh.gravity = Gravity.CENTER_VERTICAL
+        gh.addView(tv("🎯 Mục tiêu hôm nay", 16f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        if (goals.length() > 0) gh.addView(tv("$gd/${goals.length()}", 13f, true, deep))
+        gc.addView(gh)
+        for (i in 0 until goals.length()) {
+            val o = goals.getJSONObject(i)
+            val cb = CheckBox(this); cb.text = o.optString("t"); cb.isChecked = o.optBoolean("d"); cb.textSize = 14f
+            cb.setOnCheckedChangeListener { _, v -> o.put("d", v); saveGoals(goals); buildHome() }
+            cb.setOnLongClickListener {
+                val out = JSONArray(); for (j in 0 until goals.length()) if (j != i) out.put(goals.getJSONObject(j))
+                saveGoals(out); buildHome(); true
             }
+            gc.addView(cb)
         }
-        // Ghi chú gần đây: không hiện ở trang chủ cho gọn (xem trong Cuộc sống → Ghi chú)
+        val add = EditText(this); add.hint = "+ Thêm mục tiêu (giữ lâu một mục để xoá)"; add.textSize = 13f; add.setSingleLine()
+        add.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+        add.setOnEditorActionListener { _, _, _ ->
+            val t = add.text.toString().trim()
+            if (t.isNotEmpty()) { goals.put(JSONObject().put("t", t).put("d", false)); saveGoals(goals); buildHome() }
+            true
+        }
+        gc.addView(add)
+        ll.addView(gc)
     }
 
     private fun buildHome() {
@@ -1395,7 +1368,7 @@ class MainActivity : Activity() {
         val ll = lMenu
         ll.removeAllViews()
         val title = when (tab) { 12 -> "Học tập"; 13 -> "Giải trí"; else -> "Cuộc sống" }
-        val sub = when (tab) { 12 -> "Ghi chú, tiến độ và từ vựng"; 13 -> "Thư giãn sau khi học"; else -> "Các tiện ích hằng ngày" }
+        val sub = when (tab) { 12 -> "Từ vựng, công thức và tiến độ"; 13 -> "Thư giãn sau khi học"; else -> "Các tiện ích hằng ngày" }
         val ttl = tv(title, 22f, true)
         ttl.setPadding(0, dp(8), 0, 0)
         ll.addView(ttl)
@@ -1404,7 +1377,6 @@ class MainActivity : Activity() {
         ll.addView(st)
         when (tab) {
             12 -> lifeGrid(ll, listOf(
-                arrayOf<Any>("📝", "Ghi chú & mục tiêu", "Lưu nội dung cần nhớ và mục tiêu.", "Mở ghi chú ↗", { life3Parent = 12; showTab(3) }),
                 arrayOf<Any>("🔤", "Tiếng Anh", "Từ vựng, thẻ nhớ, ngữ pháp, dịch ngược.", "Mở tiếng Anh ↗", { showTab(7) }),
                 arrayOf<Any>("∑", "Toán & Lý", "Công thức, trường hợp áp dụng, lưu ý.", "Mở công thức ↗", { showTab(6) })
             ))
@@ -1412,9 +1384,10 @@ class MainActivity : Activity() {
                 arrayOf<Any>("🎮", "Trò chơi", "Các trò chơi nhỏ, kể cả lái xe nhiều làn.", "Mở trò chơi ↗", { showTab(4) })
             ))
             else -> lifeGrid(ll, listOf(
+                arrayOf<Any>("🔔", "Thông báo & ghi chú", "Tự tạo thông báo hẹn giờ, lặp lại, báo thức, ghim ghi chú.", "Mở thông báo ↗", { startActivity(Intent(this, NotifsActivity::class.java)) }),
                 arrayOf<Any>("💰", "Quỹ tiền", "Quản lý số dư, thu nhập, chi tiêu và các khoản nợ.", "Mở quản lý tiền ↗", { life3Parent = 11; showTab(3) }),
                 arrayOf<Any>("♡", "Sức khỏe", "Nước uống, vận động và dinh dưỡng.", "Mở sức khỏe ↗", { showTab(5) }),
-                arrayOf<Any>("▤", "Học tập", "Ghi chú, tiến độ học tập và từ vựng.", "Mở học tập ↗", { showTab(12) }),
+                arrayOf<Any>("▤", "Học tập", "Tiếng Anh, toán & lý, tiến độ học tập.", "Mở học tập ↗", { showTab(12) }),
                 arrayOf<Any>("🎮", "Trò chơi", "Xếp hình, lái xe, rắn, sút penalty và nhiều hơn.", "Mở trò chơi ↗", { openGames("g") }),
                 arrayOf<Any>("🌿", "Thư giãn", "Thở, âm thanh ngủ, đàn, hoa nở, xả stress.", "Mở thư giãn ↗", { openGames("c") }),
                 arrayOf<Any>("✿", "Nhãn dán", "Tạo nhãn dán và duyệt bộ sưu tập.", "Mở nhãn dán ↗", { showTab(14) })
@@ -2125,8 +2098,13 @@ class MainActivity : Activity() {
         super.onResume()
         checkLicense()
         Nag.schedule(this)
+        try {
+            Notifs.restore(this)
+            if (!Store.p(this).getBoolean("notes_removed", false)) { Reminders.sync(this, "[]"); Store.p(this).edit().putBoolean("notes_removed", true).apply() }
+        } catch (_: Throwable) {}
         loadApps()
         refresh()
+        if (tab == 9) buildSettings()
         h.post(tick)
         if (MonitorService.inst == null) MonitorService.start(this)
         if (needNotifPerm()) askNotif()
@@ -3289,33 +3267,6 @@ class MainActivity : Activity() {
             ll.addView(r, LinearLayout.LayoutParams(-1, -2))
         }
 
-        // Bảo vệ phiên tập trung
-        val pc = card()
-        pc.addView(tv("🛡️ Bảo vệ phiên tập trung", 16f, true))
-        val sw0 = Store.p(this).getInt("stop_wait", 30)
-        val wv = tv("Thời gian chờ thoát: ${if (sw0 > 0) "$sw0 giây" else "tắt"} · chạm để đổi", 14f, false, mut)
-        wv.setPadding(0, dp(8), 0, dp(4))
-        wv.setOnClickListener {
-            askSec("Phải chờ bao nhiêu giây sau khi bấm Dừng (0 = dừng ngay)", sw0, 0, 600) { Store.p(this).edit().putInt("stop_wait", it).apply(); buildFocus() }
-        }
-        pc.addView(wv)
-        val ssw = Switch(this)
-        ssw.text = "Nghiêm ngặt: không cho dừng giữa chừng"
-        ssw.textSize = 14f
-        ssw.isChecked = Store.p(this).getBoolean("strict", false)
-        ssw.setOnCheckedChangeListener { _, v ->
-            if (!v && Store.focusEnd(this) > System.currentTimeMillis() && Store.p(this).getBoolean("strict", false)) {
-                ssw.isChecked = true
-                Toast.makeText(this, "Đang tập trung: hãy bấm Dừng phiên và chờ đếm ngược để thoát", Toast.LENGTH_LONG).show()
-            } else Store.p(this).edit().putBoolean("strict", v).apply()
-        }
-        pc.addView(ssw)
-        pc.addView(btn("Chờ khi tắt lúc nghiêm ngặt: ${Store.p(this).getInt("strict_wait", 180)} giây") {
-            askSec("Số giây chờ để tắt khi nghiêm ngặt (tối thiểu 60)", Store.p(this).getInt("strict_wait", 180), 60, 1800) { Store.p(this).edit().putInt("strict_wait", it).apply(); buildFocus() }
-        })
-        pc.addView(tv("Khi bị chặn: đếm ngược ${MonitorService.fmtSec(Store.waitSec(this))}, mở ${MonitorService.fmtSec(Store.openSec(this))}, rồi khoá lại.", 12f, false, mut))
-        ll.addView(pc)
-
         val sec = tv("Chặn app & giải trí (bấm + để mở)", 13f, true, mut)
         sec.setPadding(dp(4), dp(6), 0, dp(8))
         ll.addView(sec)
@@ -3360,78 +3311,6 @@ class MainActivity : Activity() {
         ec.addView(btn("Chọn app giải trí") { pickEnt() })
 
 
-
-        val bc = foldCard(ll, "Giờ đi ngủ")
-        val bsw = Switch(this)
-        bsw.text = "Giờ đi ngủ"
-        bsw.textSize = 16f
-        bsw.isChecked = Store.bedOn(this)
-        bsw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("bed_on", v).apply() }
-        bc.addView(bsw)
-        bc.addView(tv("Trong khoảng này các app giải trí bị khoá theo chu kỳ đếm ngược như bình thường, để bạn buông điện thoại đi ngủ.", 12f, false, mut))
-        bc.addView(btn("Bắt đầu: ${T.mm(Store.bedStart(this))}") {
-            val s0 = Store.bedStart(this)
-            TimePickerDialog(this, { _, hh, mm -> Store.p(this).edit().putInt("bed_s", hh * 60 + mm).apply(); buildFocus() }, s0 / 60, s0 % 60, true).show()
-        })
-        bc.addView(btn("Kết thúc: ${T.mm(Store.bedEnd(this))}") {
-            val e0 = Store.bedEnd(this)
-            TimePickerDialog(this, { _, hh, mm -> Store.p(this).edit().putInt("bed_e", hh * 60 + mm).apply(); buildFocus() }, e0 / 60, e0 % 60, true).show()
-        })
-
-        val lsw = Switch(this)
-        lsw.text = "Cho nghe YouTube khi đến giờ ngủ"
-        lsw.textSize = 15f
-        lsw.isChecked = Store.p(this).getBoolean("listen_on", false)
-        lsw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("listen_on", v).apply() }
-        bc.addView(lsw)
-        bc.addView(tv("YouTube không bị khoá lúc giờ ngủ, kể cả khi tắt màn hình để nghe. Thời gian nghe vẫn được tính, hết mức tối đa thì Tau dừng nhạc và khoá lại.", 12f, false, mut))
-        bc.addView(btn("Nghe tối đa: ${Store.p(this).getInt("listen_max", 45)} phút mỗi đêm") {
-            askSec("Số phút nghe tối đa mỗi đêm", Store.p(this).getInt("listen_max", 45), 5, 240) { Store.p(this).edit().putInt("listen_max", it).apply(); buildFocus() }
-        })
-        bc.addView(tv("YouTube Shorts", 15f, true).also { it.setPadding(0, dp(12), 0, dp(4)) })
-        val smode = if (Store.p(this).getBoolean("yt_shorts_lock", false)) 2 else if (Store.p(this).getBoolean("yt_noshorts", false)) 1 else 0
-        val srow = LinearLayout(this)
-        for ((i, t) in listOf("Tắt", "Quay lại", "Khoá lướt").withIndex()) {
-            val sb = seg(t, i == smode) {
-                Store.p(this).edit().putBoolean("yt_noshorts", i == 1).putBoolean("yt_shorts_lock", i == 2).apply()
-                if (i > 0 && AccessService.inst == null) Toast.makeText(this, "Cần bật Tau trong Cài đặt → Hỗ trợ tiếp cận", Toast.LENGTH_LONG).show()
-                buildFocus()
-            }
-            val l = LinearLayout.LayoutParams(0, -2, 1f); l.rightMargin = dp(4)
-            srow.addView(sb, l)
-        }
-        bc.addView(srow)
-        bc.addView(tv(when (smode) {
-            1 -> "Khi mở Shorts, Tau tự quay lại."
-            2 -> "Vẫn xem được video Shorts đang mở nhưng không vuốt sang video khác được (Tau phủ một lớp chặn vuốt lên giữa màn hình, chạm vẫn dùng được). Hợp khi bạn chỉ muốn xem hoặc nghe một video."
-            else -> "Không can thiệp vào Shorts."
-        } + " Cần bật dịch vụ trợ năng của Tau; nếu đã bật từ trước, hãy tắt rồi bật lại một lần để cấp quyền mới. Tau chỉ tìm khung giao diện Shorts, không đọc nội dung bạn xem.", 12f, false, mut))
-
-        val ask = foldCard(ll, "Hỏi khi mở máy & dùng quá lâu", "Mở máy hỏi tập trung, 10 phút giải trí hỏi nghỉ hay tập trung")
-        val amode = Store.p(this).getInt("lock_ask", 0)
-        ask.addView(tv("Khi mở máy, hỏi \"tập trung bao nhiêu phút?\"", 13f, true).also { it.setPadding(0, dp(4), 0, dp(4)) })
-        val arow = LinearLayout(this)
-        for ((i, t) in listOf("Tắt", "Sau khi mở khoá", "Trên màn hình khoá").withIndex()) {
-            val sb = seg(t, i == amode) {
-                Store.p(this).edit().putInt("lock_ask", i).apply()
-                if (i > 0 && !Settings.canDrawOverlays(this)) Toast.makeText(this, "Cần cấp quyền hiển thị trên app khác cho Tau", Toast.LENGTH_LONG).show()
-                buildFocus()
-            }
-            val l = LinearLayout.LayoutParams(0, -2, 1f); l.rightMargin = dp(4)
-            arow.addView(sb, l)
-        }
-        ask.addView(arow)
-        ask.addView(tv("\"Trên màn hình khoá\" hiện hộp thoại ngay khi bạn bật màn hình, chưa cần mở khoá. Trên Xiaomi/HyperOS, bạn cần cho phép thêm \"Hiển thị trên màn hình khoá\" trong Cài đặt → Ứng dụng → Tau → Quyền khác.", 12f, false, mut))
-        ask.addView(btn("Hỏi tối đa mỗi ${Store.p(this).getInt("lock_ask_gap", 20)} phút") {
-            askSec("Cách nhau tối thiểu (phút)", Store.p(this).getInt("lock_ask_gap", 20), 1, 240) { Store.p(this).edit().putInt("lock_ask_gap", it).apply(); buildFocus() }
-        })
-        val dsw = Switch(this)
-        dsw.text = "Dùng giải trí quá lâu thì hiện hộp thoại"
-        dsw.textSize = 15f
-        dsw.isChecked = Store.p(this).getBoolean("warn_dialog", true)
-        dsw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("warn_dialog", v).apply() }
-        ask.addView(dsw)
-        ask.addView(tv("Sau ${Store.warnMin(this)} phút dùng liên tục một app giải trí, Tau hỏi: tập trung, nghỉ tiếp, hoặc \"đang xem/nghe có chủ đích\" để không bị nhắc thêm 30/60/120 phút. Số phút đổi trong Cài đặt.", 12f, false, mut))
 
         val gc = foldCard(ll, "Mục tiêu mỗi ngày")
         gc.addView(tv("Đặt tổng số phút tối đa dùng điện thoại mỗi ngày. Vượt thì Tau báo, đạt liên tiếp nhiều ngày thì có chuỗi ở tab Thời gian.", 12f, false, mut))
@@ -3548,6 +3427,134 @@ class MainActivity : Activity() {
         })
     }
 
+    /** Các công tắc và chế độ liên quan đến tập trung, giờ ngủ, YouTube: gom vào Cài đặt. */
+    private fun focusSettings(ll: LinearLayout, refresh: () -> Unit) {
+        // Bảo vệ phiên tập trung
+        val pc = foldCard(ll, "Bảo vệ phiên tập trung", "Chờ khi dừng, chế độ nghiêm ngặt")
+        val sw0 = Store.p(this).getInt("stop_wait", 30)
+        val wv = tv("Thời gian chờ thoát: ${if (sw0 > 0) "$sw0 giây" else "tắt"} · chạm để đổi", 14f, false, mut)
+        wv.setPadding(0, dp(8), 0, dp(4))
+        wv.setOnClickListener {
+            askSec("Phải chờ bao nhiêu giây sau khi bấm Dừng (0 = dừng ngay)", sw0, 0, 600) { Store.p(this).edit().putInt("stop_wait", it).apply(); refresh() }
+        }
+        pc.addView(wv)
+        val ssw = Switch(this)
+        ssw.text = "Nghiêm ngặt: không cho dừng giữa chừng"
+        ssw.textSize = 14f
+        ssw.isChecked = Store.p(this).getBoolean("strict", false)
+        ssw.setOnCheckedChangeListener { _, v ->
+            if (!v && Store.focusEnd(this) > System.currentTimeMillis() && Store.p(this).getBoolean("strict", false)) {
+                ssw.isChecked = true
+                Toast.makeText(this, "Đang tập trung: hãy bấm Dừng phiên và chờ đếm ngược để thoát", Toast.LENGTH_LONG).show()
+            } else Store.p(this).edit().putBoolean("strict", v).apply()
+        }
+        pc.addView(ssw)
+        pc.addView(btn("Chờ khi tắt lúc nghiêm ngặt: ${Store.p(this).getInt("strict_wait", 180)} giây") {
+            askSec("Số giây chờ để tắt khi nghiêm ngặt (tối thiểu 60)", Store.p(this).getInt("strict_wait", 180), 60, 1800) { Store.p(this).edit().putInt("strict_wait", it).apply(); refresh() }
+        })
+        pc.addView(tv("Khi bị chặn: đếm ngược ${MonitorService.fmtSec(Store.waitSec(this))}, mở ${MonitorService.fmtSec(Store.openSec(this))}, rồi khoá lại.", 12f, false, mut))
+
+        val bc = foldCard(ll, "Giờ đi ngủ")
+        val bsw = Switch(this)
+        bsw.text = "Giờ đi ngủ"
+        bsw.textSize = 16f
+        bsw.isChecked = Store.bedOn(this)
+        bsw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("bed_on", v).apply() }
+        bc.addView(bsw)
+        bc.addView(tv("Trong khoảng này các app giải trí bị khoá theo chu kỳ đếm ngược như bình thường, để bạn buông điện thoại đi ngủ.", 12f, false, mut))
+        bc.addView(btn("Bắt đầu: ${T.mm(Store.bedStart(this))}") {
+            val s0 = Store.bedStart(this)
+            TimePickerDialog(this, { _, hh, mm -> Store.p(this).edit().putInt("bed_s", hh * 60 + mm).apply(); refresh() }, s0 / 60, s0 % 60, true).show()
+        })
+        bc.addView(btn("Kết thúc: ${T.mm(Store.bedEnd(this))}") {
+            val e0 = Store.bedEnd(this)
+            TimePickerDialog(this, { _, hh, mm -> Store.p(this).edit().putInt("bed_e", hh * 60 + mm).apply(); refresh() }, e0 / 60, e0 % 60, true).show()
+        })
+
+        val lsw = Switch(this)
+        lsw.text = "Cho nghe YouTube khi đến giờ ngủ"
+        lsw.textSize = 15f
+        lsw.isChecked = Store.p(this).getBoolean("listen_on", false)
+        lsw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("listen_on", v).apply() }
+        bc.addView(lsw)
+        bc.addView(tv("YouTube không bị khoá lúc giờ ngủ, kể cả khi tắt màn hình để nghe. Thời gian nghe vẫn được tính, hết mức tối đa thì Tau dừng nhạc và khoá lại.", 12f, false, mut))
+        bc.addView(btn("Nghe tối đa: ${Store.p(this).getInt("listen_max", 45)} phút mỗi đêm") {
+            askSec("Số phút nghe tối đa mỗi đêm", Store.p(this).getInt("listen_max", 45), 5, 240) { Store.p(this).edit().putInt("listen_max", it).apply(); refresh() }
+        })
+        bc.addView(tv("YouTube Shorts", 15f, true).also { it.setPadding(0, dp(12), 0, dp(4)) })
+        val smode = if (Store.p(this).getBoolean("yt_shorts_lock", false)) 2 else if (Store.p(this).getBoolean("yt_noshorts", false)) 1 else 0
+        val srow = LinearLayout(this)
+        for ((i, t) in listOf("Tắt", "Quay lại", "Khoá lướt").withIndex()) {
+            val sb = seg(t, i == smode) {
+                Store.p(this).edit().putBoolean("yt_noshorts", i == 1).putBoolean("yt_shorts_lock", i == 2).apply()
+                if (i > 0 && AccessService.inst == null) Toast.makeText(this, "Cần bật Tau trong Cài đặt → Hỗ trợ tiếp cận", Toast.LENGTH_LONG).show()
+                refresh()
+            }
+            val l = LinearLayout.LayoutParams(0, -2, 1f); l.rightMargin = dp(4)
+            srow.addView(sb, l)
+        }
+        bc.addView(srow)
+        bc.addView(tv(when (smode) {
+            1 -> "Khi mở Shorts, Tau tự quay lại."
+            2 -> "Vẫn xem được video Shorts đang mở nhưng không vuốt sang video khác được (Tau phủ một lớp chặn vuốt lên giữa màn hình, chạm vẫn dùng được). Hợp khi bạn chỉ muốn xem hoặc nghe một video."
+            else -> "Không can thiệp vào Shorts."
+        } + " Cần bật dịch vụ trợ năng của Tau; nếu đã bật từ trước, hãy tắt rồi bật lại một lần để cấp quyền mới. Tau chỉ tìm khung giao diện Shorts, không đọc nội dung bạn xem.", 12f, false, mut))
+
+        val ask = foldCard(ll, "Hỏi khi mở máy & dùng quá lâu", "Mở máy hỏi tập trung, 10 phút giải trí hỏi nghỉ hay tập trung")
+        val amode = Store.p(this).getInt("lock_ask", 0)
+        ask.addView(tv("Khi mở máy, hỏi \"tập trung bao nhiêu phút?\"", 13f, true).also { it.setPadding(0, dp(4), 0, dp(4)) })
+        val arow = LinearLayout(this)
+        for ((i, t) in listOf("Tắt", "Sau khi mở khoá", "Trên màn hình khoá").withIndex()) {
+            val sb = seg(t, i == amode) {
+                Store.p(this).edit().putInt("lock_ask", i).apply()
+                if (i > 0 && !Settings.canDrawOverlays(this)) Toast.makeText(this, "Cần cấp quyền hiển thị trên app khác cho Tau", Toast.LENGTH_LONG).show()
+                refresh()
+            }
+            val l = LinearLayout.LayoutParams(0, -2, 1f); l.rightMargin = dp(4)
+            arow.addView(sb, l)
+        }
+        ask.addView(arow)
+        ask.addView(tv("\"Trên màn hình khoá\" hiện hộp thoại ngay khi bạn bật màn hình, chưa cần mở khoá. Trên Xiaomi/HyperOS, bạn cần cho phép thêm \"Hiển thị trên màn hình khoá\" trong Cài đặt → Ứng dụng → Tau → Quyền khác.", 12f, false, mut))
+        ask.addView(btn("Hỏi tối đa mỗi ${Store.p(this).getInt("lock_ask_gap", 20)} phút") {
+            askSec("Cách nhau tối thiểu (phút)", Store.p(this).getInt("lock_ask_gap", 20), 1, 240) { Store.p(this).edit().putInt("lock_ask_gap", it).apply(); refresh() }
+        })
+        val dsw = Switch(this)
+        dsw.text = "Dùng giải trí quá lâu thì hiện hộp thoại"
+        dsw.textSize = 15f
+        dsw.isChecked = Store.p(this).getBoolean("warn_dialog", true)
+        dsw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("warn_dialog", v).apply() }
+        ask.addView(dsw)
+        ask.addView(tv("Sau ${Store.warnMin(this)} phút dùng liên tục một app giải trí, Tau hỏi: tập trung, nghỉ tiếp, hoặc \"đang xem/nghe có chủ đích\" để không bị nhắc thêm 30/60/120 phút. Số phút đổi trong Cài đặt.", 12f, false, mut))
+
+    }
+
+    /** Quyền Tau cần: hiện trạng thái từng quyền và nút mở đúng màn hình cấp quyền. */
+    private fun permCard(ll: LinearLayout) {
+        val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
+        val items = listOf(
+            Triple("Thông báo", nm.areNotificationsEnabled(), { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }),
+            Triple("Hiển thị trên app khác", Settings.canDrawOverlays(this), { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }),
+            Triple("Xem thời gian dùng app", Usage.hasAccess(this), { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }),
+            Triple("Hỗ trợ tiếp cận (khoá lướt Shorts, chạy bền)", AccessService.inst != null, { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }),
+            Triple("Không hạn chế pin", pm.isIgnoringBatteryOptimizations(packageName), { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) })
+        )
+        val bad = items.count { !it.second }
+        val c = foldCard(ll, "Quyền của Tau", if (bad == 0) "Đã đủ quyền ✓" else "Còn thiếu $bad quyền")
+        for ((name, ok, go) in items) {
+            val r = LinearLayout(this)
+            r.gravity = Gravity.CENTER_VERTICAL
+            r.setPadding(0, dp(6), 0, dp(6))
+            r.addView(tv((if (ok) "✅  " else "⚠️  ") + name, 14f, !ok), LinearLayout.LayoutParams(0, -2, 1f))
+            val b = seg(if (ok) "Xem" else "Cấp quyền", !ok) { go() }
+            r.addView(b, LinearLayout.LayoutParams(-2, -2))
+            c.addView(r)
+        }
+        c.addView(tv("Trên Xiaomi/Redmi (HyperOS), vào Cài đặt → Ứng dụng → Tau → Quyền khác, bật thêm \"Hiển thị trên màn hình khoá\", \"Hiển thị cửa sổ bật lên khi chạy nền\" và \"Tự khởi động\" để báo thức và hộp thoại hiện đúng lúc. Hệ thống không cho app biết các quyền này đã bật chưa.", 12f, false, mut))
+        c.addView(btn("Mở trang quyền của Tau") { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) })
+    }
+
+
     private fun buildSettings() {
         val ll = lSet
         ll.removeAllViews()
@@ -3556,6 +3563,8 @@ class MainActivity : Activity() {
         ttl.setPadding(0, dp(8), 0, dp(10))
         ll.addView(ttl)
         updateRow(ll)
+        permCard(ll)
+        focusSettings(ll) { buildSettings() }
         val alm = foldCard(ll, "Nhắc việc kiểu báo thức", "Mở toàn màn hình như báo thức thật")
         alm.addView(tv("Khi đến giờ nhắc, Tau mở toàn màn hình, bật chuông và rung như báo thức thật để bạn không bỏ lỡ.", 12f, false, mut))
         val asw = Switch(this)

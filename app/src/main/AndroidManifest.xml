@@ -58,6 +58,13 @@
             </intent-filter>
         </activity>
 
+        <receiver android:name=".NotifReceiver" android:exported="false" />
+
+        <activity
+            android:name=".NotifsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
         <activity
             android:name=".FocusAskActivity"
             android:exported="false"

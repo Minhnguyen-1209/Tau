@@ -350,12 +350,11 @@ function debtClick(ev){var t=ev.target,id=t.dataset.pay||t.dataset.all||t.datase
   save();renderDebt()}
 $("d-list").onclick=debtClick;$("d-done").onclick=debtClick;
 var _re=renderExp;renderExp=function(){_re();xtabs();renderFund();renderDebt()};
-/* chế độ hiển thị: life = chi tiêu và ghi chú, eng = tiếng Anh */
-window.setMode=function(m){var nb=document.querySelectorAll("nav button"),eng=m==="eng";
-  document.querySelector("nav").hidden=eng;$("motto").style.bottom=eng?"0":"";
-  ["exp","note","eng"].forEach(function(t){var on=eng?t==="eng":(t==="note"?$("tab-note").hidden===false:t==="exp"?$("tab-note").hidden!==false:false);$("tab-"+t).hidden=!on});
-  if(!eng){nb.forEach(function(x){x.setAttribute("aria-selected",x.dataset.tab===($("tab-note").hidden?"exp":"note"))});nb[2].hidden=true}
-  else{subs();study()}
+/* chế độ hiển thị: life = chi tiêu, quỹ và sổ nợ (ghi chú đã chuyển sang Thông báo), eng = tiếng Anh */
+window.setMode=function(m){var eng=m==="eng";
+  document.querySelector("nav").hidden=true;$("motto").style.bottom="0";
+  ["exp","note","eng"].forEach(function(t){$("tab-"+t).hidden=!(eng?t==="eng":t==="exp")});
+  if(eng){subs();study()}
   window.scrollTo(0,0)};
 
 /* notes + reminders */
