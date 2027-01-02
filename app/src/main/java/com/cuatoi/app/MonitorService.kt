@@ -109,6 +109,8 @@ class MonitorService : Service() {
     private var focusReq: AudioFocusRequest? = null
     private var stickers: StickerOverlay? = null
 
+    private var lastLinkAt = 0L
+
     private val loop = object : Runnable {
         override fun run() {
             try {
@@ -627,6 +629,10 @@ class MonitorService : Service() {
             } catch (t: Throwable) {
             }
             try { Ram.auto(this, now, screenOn()) } catch (_: Throwable) {}
+        }
+        if (now - lastLinkAt >= 30000L) {
+            lastLinkAt = now
+            if (Link.syncOn(this)) { val app = applicationContext; Thread { Link.sync(app) }.start() }
         }
         if (now - lastBeat >= 2000L) {
             lastBeat = now

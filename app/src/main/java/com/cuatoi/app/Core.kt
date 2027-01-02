@@ -122,8 +122,13 @@ object Store {
 
     fun focusEnd(c: Context): Long = p(c).getLong("focus_end", 0L)
 
-    fun setFocusEnd(c: Context, t: Long) {
-        p(c).edit().putLong("focus_end", t).apply()
+    fun setFocusEnd(c: Context, t: Long, fromLink: Boolean = false, fv: Long = 0L) {
+        val now = System.currentTimeMillis()
+        val natural = !fromLink && t == 0L && focusEnd(c) <= now   // hết giờ tự nhiên: cả hai bên tự hết, không cần đồng bộ
+        val e = p(c).edit().putLong("focus_end", t)
+        if (fromLink) e.putLong("focus_fv", fv) else if (!natural) e.putLong("focus_fv", now)
+        e.apply()
+        if (!fromLink && !natural) Link.pushAsync(c, "focus")
     }
 
     fun entLimit(c: Context): Int = p(c).getInt("ent_lim", 0)
@@ -1070,13 +1075,7 @@ object EntTimer {
     fun endAt(c: Context): Long = Store.p(c).getLong("ent_end", 0L)
     fun running(c: Context): Boolean = endAt(c) > System.currentTimeMillis()
 
-    /** Bắt đầu (hoặc cộng thêm nếu đang chạy) [min] phút giải trí. */
-    fun start(c: Context, min: Int, add: Boolean = false) {
-        val now = System.currentTimeMillis()
-        val base = if (add && endAt(c) > now) endAt(c) else now
-        val end = base + min * 60000L
-        val sp = Store.p(c)
-        sp.edit().putLong("ent_end", end).putLong("ent_start", if (add && endAt(c) > now) sp.getLong("ent_start", now) else now).apply()
+    private fun arm(c: Context, end: Long) {
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         try {
             val show = PendingIntent.getActivity(c, 31002, Intent(c, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -1086,9 +1085,34 @@ object EntTimer {
         }
     }
 
+    /** Bắt đầu (hoặc cộng thêm nếu đang chạy) [min] phút giải trí. */
+    fun start(c: Context, min: Int, add: Boolean = false) {
+        val now = System.currentTimeMillis()
+        val running = add && endAt(c) > now
+        val end = (if (running) endAt(c) else now) + min * 60000L
+        val sp = Store.p(c)
+        sp.edit().putLong("ent_end", end).putLong("ent_start", if (running) sp.getLong("ent_start", now) else now).putLong("ent_fv", now).apply()
+        arm(c, end)
+        Link.pushAsync(c, "ent")
+    }
+
     fun cancel(c: Context) {
-        Store.p(c).edit().putLong("ent_end", 0L).apply()
+        Store.p(c).edit().putLong("ent_end", 0L).putLong("ent_fv", System.currentTimeMillis()).apply()
         (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pi(c))
+        Link.pushAsync(c, "ent")
+    }
+
+    /** Áp dụng thay đổi từ máy tính (không đẩy ngược lại). */
+    fun setRemote(c: Context, end: Long, ev: Long) {
+        val sp = Store.p(c)
+        if (end > System.currentTimeMillis()) {
+            sp.edit().putLong("ent_end", end).putLong("ent_start", System.currentTimeMillis()).putLong("ent_fv", ev).apply()
+            arm(c, end)
+        } else {
+            sp.edit().putLong("ent_end", 0L).putLong("ent_fv", ev).apply()
+            (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pi(c))
+        }
+        Store.dbg(c, "Đồng bộ: hẹn giờ giải trí theo máy tính (${if (end > System.currentTimeMillis()) "còn ${(end - System.currentTimeMillis()) / 60000L} phút" else "đã dừng"})")
     }
 
     /** Gọi lại sau khi khởi động máy hoặc mở app để đặt lại báo hết giờ. */

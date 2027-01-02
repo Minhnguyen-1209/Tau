@@ -1399,6 +1399,7 @@ class MainActivity : Activity() {
             ))
             else -> lifeGrid(ll, listOf(
                 arrayOf<Any>("🔔", "Thông báo & ghi chú", "Tự tạo thông báo hẹn giờ, lặp lại, báo thức, ghim ghi chú.", "Mở thông báo ↗", { startActivity(Intent(this, NotifsActivity::class.java)) }),
+                arrayOf<Any>("💻", "Máy tính", "Liên kết với Tau trên Windows: xem, tập trung chung, chặn từ xa.", "Mở liên kết ↗", { startActivity(Intent(this, PcActivity::class.java)) }),
                 arrayOf<Any>("💰", "Quỹ tiền", "Quản lý số dư, thu nhập, chi tiêu và các khoản nợ.", "Mở quản lý tiền ↗", { life3Parent = 11; showTab(3) }),
                 arrayOf<Any>("♡", "Sức khỏe", "Nước uống, vận động và dinh dưỡng.", "Mở sức khỏe ↗", { showTab(5) }),
                 arrayOf<Any>("▤", "Học tập", "Tiếng Anh, toán & lý, tiến độ học tập.", "Mở học tập ↗", { showTab(12) }),
