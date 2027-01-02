@@ -632,6 +632,7 @@ class MonitorService : Service() {
         }
         if (now - lastLinkAt >= 30000L) {
             lastLinkAt = now
+            try { FocusQuick.bar(this) } catch (_: Throwable) {}
             if (Link.syncOn(this)) { val app = applicationContext; Thread { Link.sync(app) }.start() }
         }
         if (now - lastBeat >= 2000L) {
@@ -786,12 +787,19 @@ class MonitorService : Service() {
         val mode = pr.getInt("lock_ask", 0)
         if (mode == 0 || (mode == 1 && !unlocked) || (mode == 2 && unlocked)) return
         val now = System.currentTimeMillis()
-        if (Store.focusEnd(this) > now) return
-        if (pr.getString("lock_ask_off", "") == T.key(T.dayStart(now))) return
-        if (now - pr.getLong("lock_ask_at", 0L) < pr.getInt("lock_ask_gap", 20) * 60000L) return
-        if (!android.provider.Settings.canDrawOverlays(this)) return
+        val why = when {
+            Store.focusEnd(this) > now -> "đang tập trung"
+            pr.getString("lock_ask_off", "") == T.key(T.dayStart(now)) -> "hôm nay đã chọn đừng hỏi"
+            now - pr.getLong("lock_ask_at", 0L) < pr.getInt("lock_ask_gap", 20) * 60000L -> "chưa đủ ${pr.getInt("lock_ask_gap", 20)} phút kể từ lần hỏi trước"
+            else -> ""
+        }
+        if (why.isNotEmpty()) { Store.dbg(this, "Hỏi tập trung: bỏ qua ($why)"); return }
         pr.edit().putLong("lock_ask_at", now).apply()
-        h.postDelayed({ FocusAskActivity.launch(this, "unlock") }, 600)
+        val overlay = android.provider.Settings.canDrawOverlays(this)
+        Store.dbg(this, "Hỏi tập trung: hiện (${if (unlocked) "sau mở khoá" else "màn hình khoá"}, quyền phủ=$overlay)")
+        // Thông báo có nút 15/25/45 phút luôn hiện (dự phòng khi hệ thống chặn mở hộp thoại từ nền); hộp thoại mở thêm nếu được phép
+        try { FocusQuick.ask(this) } catch (t: Throwable) { Store.dbg(this, "thông báo hỏi tập trung lỗi: ${t.message}") }
+        if (overlay) h.postDelayed({ FocusAskActivity.launch(this, "unlock") }, 600)
     }
     private var chgNotified = false
     private var hotAt = 0L

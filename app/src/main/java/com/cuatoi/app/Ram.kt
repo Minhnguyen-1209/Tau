@@ -75,4 +75,70 @@ object Ram {
         if (i.pct >= sp.getInt("ram_pct", 15) && !i.low) return
         Thread { try { clean(c) } catch (_: Throwable) {} }.start()
     }
+
+    class Row(val pkg: String, val label: String, val mb: Int, val lastUsed: Long, val kept: Boolean)
+
+    fun hasDump(c: Context): Boolean = c.checkSelfPermission("android.permission.DUMP") == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** RAM thật của từng tiến trình, chỉ đọc được khi đã cấp quyền DUMP bằng adb một lần. Trả về tên tiến trình → MB. */
+    private fun dump(c: Context): Map<String, Int> {
+        val out = LinkedHashMap<String, Int>()
+        if (!hasDump(c)) return out
+        try {
+            val p = Runtime.getRuntime().exec(arrayOf("dumpsys", "meminfo"))
+            val text = p.inputStream.bufferedReader().readText()
+            val i = text.indexOf("Total PSS by process:")
+            if (i < 0) return out
+            val re = Regex("^\\s*([\\d.,]+)K: (\\S+?) \\(pid")
+            for (line in text.substring(i).lines().drop(1)) {
+                if (line.isBlank()) break
+                val m = re.find(line) ?: continue
+                val kb = m.groupValues[1].replace(",", "").replace(".", "").toLongOrNull() ?: continue
+                val name = m.groupValues[2].substringBefore(':')
+                out[name] = (out[name] ?: 0) + (kb / 1024).toInt()
+            }
+        } catch (_: Throwable) {}
+        return out
+    }
+
+    /**
+     * Các app người dùng đang có thể đang chạy nền. Có quyền DUMP thì xếp theo RAM thật,
+     * không thì xếp theo lần dùng gần nhất trong 6 giờ qua (Android không cho app đọc RAM của app khác).
+     */
+    fun running(c: Context): List<Row> {
+        val pm = c.packageManager
+        val keep = (Store.p(c).getString("ram_keep", "") ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val cand = candidates(c).toHashSet()
+        val mem = dump(c)
+        val last = HashMap<String, Long>()
+        try {
+            val usm = c.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+            val now = System.currentTimeMillis()
+            val ev = usm.queryEvents(now - 6 * 3600_000L, now)
+            val e = android.app.usage.UsageEvents.Event()
+            while (ev != null && ev.hasNextEvent()) {
+                ev.getNextEvent(e)
+                if (e.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND || e.eventType == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED)
+                    last[e.packageName] = Math.max(last[e.packageName] ?: 0L, e.timeStamp)
+            }
+        } catch (_: Throwable) {}
+        val pk = HashSet<String>()
+        pk.addAll(mem.keys.filter { it in cand || it in keep })
+        if (mem.isEmpty()) pk.addAll(last.keys.filter { it in cand || it in keep })
+        val rows = pk.map { p ->
+            val label = try { pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString() } catch (_: Throwable) { p }
+            Row(p, label, mem[p] ?: 0, last[p] ?: 0L, p in keep)
+        }
+        return if (mem.isNotEmpty()) rows.sortedByDescending { it.mb } else rows.sortedByDescending { it.lastUsed }
+    }
+
+    fun kill(c: Context, pkg: String) {
+        try { (c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).killBackgroundProcesses(pkg) } catch (_: Throwable) {}
+    }
+
+    fun setKeep(c: Context, pkg: String, keep: Boolean) {
+        val cur = (Store.p(c).getString("ram_keep", "") ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
+        if (keep) cur.add(pkg) else cur.remove(pkg)
+        Store.p(c).edit().putString("ram_keep", cur.joinToString(",")).apply()
+    }
 }

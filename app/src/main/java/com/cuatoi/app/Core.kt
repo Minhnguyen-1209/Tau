@@ -129,6 +129,7 @@ object Store {
         if (fromLink) e.putLong("focus_fv", fv) else if (!natural) e.putLong("focus_fv", now)
         e.apply()
         if (!fromLink && !natural) Link.pushAsync(c, "focus")
+        try { FocusQuick.bar(c) } catch (_: Throwable) {}
     }
 
     fun entLimit(c: Context): Int = p(c).getInt("ent_lim", 0)
@@ -1141,5 +1142,95 @@ object EntTimer {
 class EntReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         try { if (EntTimer.endAt(c) > 0L) EntTimer.finish(c) } catch (e: Exception) { Store.dbg(c, "hẹn giờ giải trí lỗi: ${e.message}") }
+    }
+}
+
+
+/* ---------- Tập trung nhanh ngay trên màn hình khoá ---------- */
+object FocusQuick {
+    private const val CH_ASK = "tau_focus_ask"
+    private const val CH_BAR = "tau_focus_bar"
+    const val ID_ASK = 97
+    const val ID_BAR = 98
+
+    private fun nm(c: Context) = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    private fun quickPi(c: Context, m: Int): PendingIntent {
+        val i = Intent(c, FocusQuickReceiver::class.java).putExtra("m", m)
+        return PendingIntent.getBroadcast(c, 40000 + m, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    private fun askPi(c: Context): PendingIntent {
+        val i = Intent(c, FocusAskActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+            .putExtra("mode", "unlock")
+        return PendingIntent.getActivity(c, 40100, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    /** Thông báo nổi có sẵn nút 15/25/45 phút, mở được cả khi màn hình khoá, dự phòng khi hệ thống chặn hộp thoại. */
+    fun ask(c: Context) {
+        val n = nm(c)
+        val ch = NotificationChannel(CH_ASK, "Hỏi tập trung", NotificationManager.IMPORTANCE_HIGH)
+        ch.setSound(null, null); ch.enableVibration(false); ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        n.createNotificationChannel(ch)
+        val pi = askPi(c)
+        val b = Notification.Builder(c, CH_ASK)
+            .setSmallIcon(R.drawable.ic_tau_fg)
+            .setContentTitle("🎯 Bạn muốn tập trung bao nhiêu phút?")
+            .setContentText("Chạm để chọn số phút khác, hoặc bấm nhanh bên dưới.")
+            .setColor(0xFFC2410C.toInt())
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setTimeoutAfter(120_000L)
+            .setContentIntent(pi)
+            .setFullScreenIntent(pi, true)
+        for (m in intArrayOf(15, 25, 45)) b.addAction(Notification.Action.Builder(null, "$m phút", quickPi(c, m)).build())
+        n.notify(ID_ASK, b.build())
+    }
+
+    fun cancelAsk(c: Context) { try { nm(c).cancel(ID_ASK) } catch (_: Throwable) {} }
+
+    /** Thẻ luôn nằm trên màn hình khoá: bắt đầu tập trung nhanh, hoặc cho biết còn bao lâu. */
+    fun bar(c: Context) {
+        val n = nm(c)
+        if (!Store.p(c).getBoolean("lock_btn", true)) { try { n.cancel(ID_BAR) } catch (_: Throwable) {}; return }
+        val ch = NotificationChannel(CH_BAR, "Tập trung trên màn hình khoá", NotificationManager.IMPORTANCE_LOW)
+        ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC; ch.setShowBadge(false)
+        n.createNotificationChannel(ch)
+        val now = System.currentTimeMillis()
+        val end = Store.focusEnd(c)
+        val open = PendingIntent.getActivity(c, 40200, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val b = Notification.Builder(c, CH_BAR)
+            .setSmallIcon(R.drawable.ic_tau_fg)
+            .setColor(0xFFC2410C.toInt())
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
+            .setContentIntent(open)
+        if (end > now) {
+            b.setContentTitle("🎯 Đang tập trung")
+            b.setContentText("Còn khoảng ${(end - now + 59_999L) / 60_000L} phút")
+        } else {
+            b.setContentTitle("🎯 Tập trung")
+            b.setContentText("Bấm số phút để bắt đầu ngay")
+            for (m in intArrayOf(15, 25, 45)) b.addAction(Notification.Action.Builder(null, "$m phút", quickPi(c, m)).build())
+            b.setContentIntent(askPi(c))
+        }
+        n.notify(ID_BAR, b.build())
+    }
+}
+
+class FocusQuickReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        val m = i.getIntExtra("m", 0)
+        if (m <= 0) return
+        FocusQuick.cancelAsk(c)
+        if (Store.startFocusNow(c, m)) {
+            android.widget.Toast.makeText(c, "Bắt đầu tập trung $m phút", android.widget.Toast.LENGTH_SHORT).show()
+            FocusQuick.bar(c)
+        } else {
+            android.widget.Toast.makeText(c, "Hãy chọn ít nhất một app cần chặn trong tab Tập trung", android.widget.Toast.LENGTH_LONG).show()
+            try { c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Throwable) {}
+        }
     }
 }

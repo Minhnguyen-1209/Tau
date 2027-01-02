@@ -3522,6 +3522,13 @@ class MainActivity : Activity() {
         dsw.isChecked = Store.p(this).getBoolean("warn_dialog", true)
         dsw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("warn_dialog", v).apply() }
         ask.addView(dsw)
+        val bsw = Switch(this)
+        bsw.text = "Nút tập trung luôn hiện trên màn hình khoá"
+        bsw.textSize = 15f
+        bsw.isChecked = Store.p(this).getBoolean("lock_btn", true)
+        bsw.setOnCheckedChangeListener { _, v -> Store.p(this).edit().putBoolean("lock_btn", v).apply(); FocusQuick.bar(this) }
+        ask.addView(bsw)
+        ask.addView(tv("Một thông báo nhỏ nằm sẵn trên màn hình khoá với nút 15, 25, 45 phút (bấm là tập trung ngay). Khi đang tập trung nó cho biết còn bao lâu. Cần cho phép thông báo của Tau hiện trên màn hình khoá.", 12f, false, mut))
         ask.addView(tv("Sau ${Store.warnMin(this)} phút dùng liên tục một app giải trí, Tau hỏi: tập trung, nghỉ tiếp, hoặc \"đang xem/nghe có chủ đích\" để không bị nhắc thêm 30/60/120 phút. Số phút đổi trong Cài đặt.", 12f, false, mut))
 
     }
@@ -3561,6 +3568,7 @@ class MainActivity : Activity() {
         })
         add(seg("Làm mới", false) { buildSettings() })
         c.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+        c.addView(btn("📋 Xem app đang chạy nền") { showRunning() })
         val sw = Switch(this)
         sw.text = "Tự dọn khi RAM trống ít"
         sw.textSize = 15f
@@ -3581,6 +3589,36 @@ class MainActivity : Activity() {
             c.addView(tv("Tau kiểm tra mỗi 10 giây khi màn hình bật, dọn tối đa 10 phút một lần.", 12f, false, mut))
         }
         c.addView(tv("Tau chỉ dọn các app tải thêm đang chạy nền. Không đụng tới app nghe nhạc, xem video, bản đồ, bàn phím, màn hình chính và app hệ thống. App bị dọn sẽ mở lại từ đầu, và hệ thống có thể tự khởi động lại một số app sau đó, nên RAM trống đôi khi tăng ít hơn mong đợi. Android không cho xem RAM từng app khác.", 12f, false, mut).also { it.setPadding(0, dp(8), 0, 0) })
+    }
+
+    /** Danh sách app có thể đang chạy nền; chạm một app để dọn hoặc luôn giữ lại. */
+    private fun showRunning() {
+        Toast.makeText(this, "Đang lấy danh sách…", Toast.LENGTH_SHORT).show()
+        Thread {
+            val rows = try { Ram.running(this) } catch (_: Throwable) { emptyList() }
+            val exact = Ram.hasDump(this)
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                val fmtT = java.text.SimpleDateFormat("HH:mm")
+                val labels = rows.take(25).map { r ->
+                    (if (r.kept) "🔒 " else "") + r.label + "  ·  " + (if (exact && r.mb > 0) "${r.mb} MB" else if (r.lastUsed > 0) "dùng lúc ${fmtT.format(java.util.Date(r.lastUsed))}" else "")
+                }
+                val note = if (exact) "Xếp theo RAM thật. Chạm một app để dọn hoặc giữ lại." else
+                    "Android không cho app đọc RAM của app khác, nên đây là các app bạn mở trong 6 giờ qua (có thể còn chạy nền), xếp theo lần dùng gần nhất.\n\nMuốn xem RAM thật: cắm máy vào máy tính, bật gỡ lỗi USB rồi chạy một lần lệnh:\nadb shell pm grant com.cuatoi.app android.permission.DUMP"
+                val b = AlertDialog.Builder(this).setTitle("App đang chạy nền")
+                if (rows.isEmpty()) b.setMessage("Không có app nào để liệt kê. Hãy cấp quyền xem thời gian dùng app cho Tau.\n\n$note")
+                else b.setItems(labels.toTypedArray()) { _, i ->
+                    val r = rows[i]
+                    AlertDialog.Builder(this).setTitle(r.label)
+                        .setMessage(if (r.kept) "App này đang được giữ lại, Tau sẽ không dọn nó." else "Dọn sẽ tắt tiến trình nền của app này.")
+                        .setPositiveButton("Dọn app này") { _, _ -> Ram.kill(this, r.pkg); Toast.makeText(this, "Đã yêu cầu dọn ${r.label}", Toast.LENGTH_SHORT).show() }
+                        .setNeutralButton(if (r.kept) "Bỏ giữ lại" else "Luôn giữ lại") { _, _ -> Ram.setKeep(this, r.pkg, !r.kept) }
+                        .setNegativeButton("Đóng", null).show()
+                }
+                if (rows.isNotEmpty()) b.setMessage(note)
+                b.setNegativeButton("Đóng", null).show()
+            }
+        }.start()
     }
 
     private fun permCard(ll: LinearLayout) {

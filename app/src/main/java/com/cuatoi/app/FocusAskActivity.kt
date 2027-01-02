@@ -32,6 +32,11 @@ class FocusAskActivity : Activity() {
 
     private var sel = 25
 
+    override fun onDestroy() {
+        super.onDestroy()
+        FocusQuick.cancelAsk(this)
+    }
+
     private fun px(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onCreate(b: Bundle?) {
