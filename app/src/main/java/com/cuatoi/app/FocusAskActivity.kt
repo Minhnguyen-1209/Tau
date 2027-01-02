@@ -71,6 +71,20 @@ class FocusAskActivity : Activity() {
             x.setOnClickListener { f() }
             return x
         }
+        fun customRow(hint: String, label: String, f: (Int) -> Unit): LinearLayout {
+            val r = LinearLayout(this)
+            r.gravity = Gravity.CENTER_VERTICAL
+            val e = android.widget.EditText(this)
+            e.inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            e.hint = hint; e.textSize = 14f; e.setSingleLine()
+            r.addView(e, LinearLayout.LayoutParams(0, -2, 1f))
+            val b = mkBtn(label, false) {
+                val v = e.text.toString().toIntOrNull() ?: 0
+                if (v in 1..720) f(v) else Toast.makeText(this, "Nhập số phút từ 1 đến 720", Toast.LENGTH_SHORT).show()
+            }
+            r.addView(b, LinearLayout.LayoutParams(-2, -2).also { it.leftMargin = px(8) })
+            return r
+        }
         fun add(v: android.view.View, top: Int = 10) { val l = LinearLayout.LayoutParams(-1, -2); l.topMargin = px(top); card.addView(v, l) }
 
         if (mode == "entend") {
@@ -83,6 +97,12 @@ class FocusAskActivity : Activity() {
             card.addView(tv("🎯 Bạn muốn tập trung bao nhiêu phút?", 19f, true, ink))
             add(tv("Chọn rồi bắt đầu, Tau sẽ chặn các app bạn đã chọn trong tab Tập trung.", 13f, false, mut), 4)
         }
+        val customEt = android.widget.EditText(this)
+        customEt.inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        customEt.hint = "Hoặc gõ số phút khác"
+        customEt.textSize = 14f
+        customEt.setSingleLine()
+        fun chosen(): Int { val v = customEt.text.toString().toIntOrNull() ?: 0; return if (v in 1..720) v else sel }
         val row = LinearLayout(this); row.gravity = Gravity.CENTER
         val chips = ArrayList<Button>()
         lateinit var startBtn: Button
@@ -93,8 +113,13 @@ class FocusAskActivity : Activity() {
                 g.setColor(if (v == sel) Color.parseColor("#F26B1D") else Color.parseColor("#F4EAE2"))
                 c.background = g; c.setTextColor(if (v == sel) Color.WHITE else ink)
             }
-            startBtn.text = "▶  Tập trung $sel phút"
+            startBtn.text = "▶  Tập trung ${chosen()} phút"
         }
+        customEt.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(e: android.text.Editable?) { paint() }
+            override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+            override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+        })
         for (v in intArrayOf(15, 25, 45, 60, 90)) {
             val c = Button(this); c.text = "$v"; c.isAllCaps = false; c.stateListAnimator = null; c.textSize = 14f
             c.minWidth = 0; c.minimumWidth = 0; c.setPadding(px(4), px(8), px(4), px(8))
@@ -104,7 +129,9 @@ class FocusAskActivity : Activity() {
             row.addView(c, l)
         }
         add(row, 12)
+        add(customEt, 6)
         startBtn = mkBtn("", true) {
+            val sel = chosen()
             pr.edit().putInt("lock_ask_last", sel).apply()
             if (Store.startFocusNow(this, sel)) {
                 Toast.makeText(this, "Bắt đầu tập trung $sel phút", Toast.LENGTH_SHORT).show()
@@ -130,6 +157,11 @@ class FocusAskActivity : Activity() {
                 r2.addView(bt, l)
             }
             add(r2, 8)
+            add(customRow("Số phút khác", "Thêm") { m ->
+                EntTimer.start(this, m, true)
+                Toast.makeText(this, "Thêm $m phút giải trí", Toast.LENGTH_SHORT).show()
+                finish()
+            }, 6)
             add(mkBtn("☕ Xong, nghỉ thôi", false) { finish() }, 8)
         } else if (mode == "long") {
             val wm = Store.warnMin(this)
@@ -146,6 +178,11 @@ class FocusAskActivity : Activity() {
                 r2.addView(bt, l)
             }
             add(r2, 6)
+            add(customRow("Số phút khác", "Đặt") { m ->
+                pr.edit().putLong("watch_until", System.currentTimeMillis() + m * 60000L).apply()
+                Toast.makeText(this, "Tau sẽ không nhắc trong $m phút", Toast.LENGTH_SHORT).show()
+                finish()
+            }, 6)
         } else {
             val r2 = LinearLayout(this)
             val a = mkBtn("Để sau", false) { finish() }

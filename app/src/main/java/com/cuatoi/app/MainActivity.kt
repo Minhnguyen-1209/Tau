@@ -999,71 +999,31 @@ class MainActivity : Activity() {
         val todayKey = T.key(T.dayStart(now))
         val (todayMin, streak) = focusStats()
 
-        // Chuỗi ngày tập trung
-        val r = LinearLayout(this)
-        for (k in 0..1) {
-            val c = card()
-            c.addView(tv(if (k == 0) "🔥 Chuỗi liên tiếp" else "⏱ Hôm nay", 12f, false, mut))
-            val v = tv(if (k == 0) "$streak ngày" else "$todayMin phút", 22f, true, if (k == 0 && streak > 0) deep else ink)
-            v.setPadding(0, dp(6), 0, 0)
-            c.addView(v)
-            c.addView(tv(if (k == 0) (if (streak == 0) "Tập trung hôm nay để bắt đầu" else "Giữ nhịp nhé!") else "Tập trung đã ghi", 11f, false, mut))
-            val lp = LinearLayout.LayoutParams(0, -2, 1f)
-            lp.leftMargin = if (k == 1) dp(6) else 0
-            lp.rightMargin = if (k == 0) dp(6) else 0
-            lp.bottomMargin = dp(12)
-            c.layoutParams = lp
-            c.setOnClickListener { showStreak() }
-            r.addView(c)
-        }
-        ll.addView(r, LinearLayout.LayoutParams(-1, -2))
+        val c = card()
+        val r1 = LinearLayout(this)
+        r1.gravity = Gravity.CENTER_VERTICAL
+        r1.addView(tv("🔥 $streak ngày", 15f, true, if (streak > 0) deep else ink), LinearLayout.LayoutParams(0, -2, 1f))
+        r1.addView(tv("⏱ $todayMin phút", 15f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        r1.addView(tv("Chi tiết ›", 12f, true, deep))
+        r1.setOnClickListener { showStreak() }
+        c.addView(r1)
 
-        // Sau 20:30: những việc còn dở
-        val cal = java.util.Calendar.getInstance()
-        val late = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE) >= 20 * 60 + 30
-        val pend = Nag.pending(this)
-        if (late && pend.isNotEmpty()) {
-            val c = card()
-            val g = GradientDrawable()
-            g.setColor(Color.parseColor("#FDE8E8"))
-            g.setStroke(dp(2), Color.parseColor("#E5484D"))
-            g.cornerRadius = dp(20).toFloat()
-            c.background = g
-            c.addView(tv("🌙 Còn ${pend.size} việc chưa làm hôm nay", 16f, true, Color.parseColor("#B91C1C")))
-            c.addView(tv("Làm nhanh vài việc trước khi ngủ nhé.", 12f, false, mut))
-            for (t in pend.take(5)) {
-                val x = tv("•  $t", 14f, false, Color.parseColor("#573D2D"))
-                x.setPadding(0, dp(6), 0, 0)
-                c.addView(x)
-            }
-            if (pend.size > 5) c.addView(tv("và ${pend.size - 5} việc khác…", 12f, false, mut))
-            ll.addView(c)
-        }
-
-        // Hỏi thăm cảm xúc: cùng dữ liệu với tab Bản thân, chỉ hỏi một lần mỗi ngày
-        val cc = card()
+        // Cảm xúc hôm nay: một hàng khuôn mặt, cùng dữ liệu với tab Sức khoẻ
         val all = moodAll()
         val cur = moodScore(all.optJSONObject(todayKey))
-        val head = LinearLayout(this)
-        head.gravity = Gravity.CENTER_VERTICAL
-        head.addView(tv("💚 Hôm nay bạn thấy thế nào?", 16f, true), LinearLayout.LayoutParams(0, -2, 1f))
-        val more = tv("Chi tiết ›", 12f, true, deep)
-        more.setOnClickListener { showTab(5) }
-        head.addView(more)
-        cc.addView(head)
         val faces = arrayOf("😣" to 15, "😕" to 35, "😐" to 55, "🙂" to 75, "😄" to 95)
         val row = LinearLayout(this)
-        row.setPadding(0, dp(10), 0, 0)
+        row.setPadding(0, dp(8), 0, 0)
         for ((n, f) in faces.withIndex()) {
             val sel = cur >= 0 && Math.abs(cur - f.second) <= 10
             val b = Button(this)
             b.text = f.first
-            b.textSize = 22f
+            b.textSize = 20f
             b.stateListAnimator = null
             b.minHeight = 0; b.minimumHeight = 0; b.minWidth = 0; b.minimumWidth = 0
-            b.setPadding(0, dp(8), 0, dp(8))
+            b.setPadding(0, dp(5), 0, dp(5))
             val bg = GradientDrawable()
-            bg.cornerRadius = dp(14).toFloat()
+            bg.cornerRadius = dp(12).toFloat()
             bg.setColor(if (sel) Color.parseColor("#FFD9BD") else Color.parseColor("#F4EAE2"))
             if (sel) bg.setStroke(dp(2), orange)
             b.background = bg
@@ -1076,22 +1036,29 @@ class MainActivity : Activity() {
                 buildHome()
             }
             val lp = LinearLayout.LayoutParams(0, -2, 1f)
-            lp.rightMargin = if (n < 4) dp(6) else 0
+            lp.rightMargin = if (n < 4) dp(5) else 0
             row.addView(b, lp)
         }
-        cc.addView(row)
-        var sum = 0; var cnt = 0
-        for (d in 0..6) { val sc = moodScore(all.optJSONObject(T.key(T.addDays(T.dayStart(now), -d)))); if (sc >= 0) { sum += sc; cnt++ } }
-        val verdict = if (cur < 0) "Chạm một khuôn mặt, mất 2 giây."
-        else "Điểm hôm nay: $cur/100 (${moodLevel(cur)}). " + when {
-            cur >= 75 -> "Một ngày tốt, cứ giữ nhịp."
-            cur >= 55 -> "Ổn. Nhớ uống nước và nghỉ giữa giờ."
-            else -> "Hơi mệt. Hãy nghỉ sớm, giảm việc nặng và nói chuyện với người bạn tin."
+        c.addView(row)
+        c.addView(tv(if (cur < 0) "Hôm nay bạn thấy thế nào? Chạm một khuôn mặt." else "Tâm trạng hôm nay: $cur/100 (${moodLevel(cur)})", 12f, false, mut).also { it.setPadding(0, dp(6), 0, 0) })
+        ll.addView(c)
+
+        // Sau 20:30: một dòng nhắc việc còn dở
+        val cal = java.util.Calendar.getInstance()
+        val late = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE) >= 20 * 60 + 30
+        val pend = Nag.pending(this)
+        if (late && pend.isNotEmpty()) {
+            val lc2 = card()
+            val g = GradientDrawable()
+            g.setColor(Color.parseColor("#FDE8E8"))
+            g.setStroke(dp(1), Color.parseColor("#E5484D"))
+            g.cornerRadius = dp(20).toFloat()
+            lc2.background = g
+            lc2.setPadding(dp(16), dp(10), dp(16), dp(10))
+            lc2.addView(tv("🌙 Còn ${pend.size} việc chưa làm hôm nay ›", 14f, true, Color.parseColor("#B91C1C")))
+            lc2.setOnClickListener { folds["📚 Việc cần làm"] = true; buildHome() }
+            ll.addView(lc2)
         }
-        val vt = tv(verdict, 13f, false, deep)
-        vt.setPadding(0, dp(10), 0, 0)
-        cc.addView(vt)
-        ll.addView(cc)
     }
 
     /** Việc chưa làm, mục tiêu và ghi chú gần đây (dữ liệu do trang Ghi chú gửi sang). */
@@ -1108,27 +1075,53 @@ class MainActivity : Activity() {
         Store.p(this).edit().putString("goals_today", JSONObject().put("day", T.key(T.dayStart(System.currentTimeMillis()))).put("items", a).toString()).apply()
     }
 
-    /** Thẻ "Giải trí có hẹn giờ" ở trang chủ. */
-    private fun entCard(ll: LinearLayout) {
+    /** Hẹn giờ giải trí: chọn nhanh 15/30/45/60 hoặc gõ số phút bất kỳ. Đang chạy thì thêm giờ hoặc dừng. */
+    private fun entDialog() {
         val now = System.currentTimeMillis()
         val end = EntTimer.endAt(this)
-        val c = card()
-        c.addView(tv("🎮 Giải trí có hẹn giờ", 16f, true))
-        val row = LinearLayout(this)
-        row.setPadding(0, dp(8), 0, 0)
-        fun add(b: Button) { val l = LinearLayout.LayoutParams(0, -2, 1f); l.leftMargin = dp(3); l.rightMargin = dp(3); row.addView(b, l) }
         if (end > now) {
             val left = (end - now + 59999L) / 60000L
             val at = java.text.SimpleDateFormat("HH:mm").format(java.util.Date(end))
-            c.addView(tv("Còn khoảng $left phút, hết lúc $at. Trong lúc này Tau không nhắc dùng quá lâu.", 13f, false, mut).also { it.setPadding(0, dp(4), 0, 0) })
-            add(seg("+10 phút", false) { EntTimer.start(this, 10, true); buildHome() })
-            add(seg("Dừng", false) { EntTimer.cancel(this); buildHome() })
-        } else {
-            c.addView(tv("Chọn thời gian rồi cứ thoải mái chơi. Hết giờ Tau sẽ hỏi tập trung hay thêm giờ.", 13f, false, mut).also { it.setPadding(0, dp(4), 0, 0) })
-            for (m in intArrayOf(15, 30, 45, 60)) add(seg("$m", false) { EntTimer.start(this, m); Toast.makeText(this, "Giải trí $m phút, Tau sẽ báo khi hết giờ", Toast.LENGTH_SHORT).show(); buildHome() })
+            AlertDialog.Builder(this)
+                .setTitle("🎮 Còn khoảng $left phút")
+                .setMessage("Hết giờ lúc $at. Trong lúc này Tau không nhắc dùng quá lâu.")
+                .setPositiveButton("+10 phút") { _, _ -> EntTimer.start(this, 10, true); buildHome() }
+                .setNeutralButton("Thêm…") { _, _ -> askNum("Thêm bao nhiêu phút?", "Số phút", 0, 1, 720) { EntTimer.start(this, it, true); buildHome() } }
+                .setNegativeButton("Dừng hẹn giờ") { _, _ -> EntTimer.cancel(this); buildHome() }
+                .show()
+            return
         }
-        c.addView(row)
-        ll.addView(c)
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), 0)
+        box.addView(tv("Chơi hoặc xem xong Tau sẽ báo. Trong lúc hẹn giờ, Tau không nhắc dùng quá lâu.", 13f, false, mut))
+        val et = EditText(this)
+        et.inputType = InputType.TYPE_CLASS_NUMBER
+        et.hint = "Hoặc gõ số phút khác"
+        val dlgRef = arrayOfNulls<AlertDialog>(1)
+        val row = LinearLayout(this)
+        for (m in intArrayOf(15, 30, 45, 60)) {
+            row.addView(seg("$m", false) { dlgRef[0]?.dismiss(); startEnt(m) }, LinearLayout.LayoutParams(0, -2, 1f).also { it.leftMargin = dp(3); it.rightMargin = dp(3) })
+        }
+        box.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(10) })
+        box.addView(et)
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("🎮 Giải trí bao nhiêu phút?")
+            .setView(box)
+            .setPositiveButton("Bắt đầu") { _, _ ->
+                val m = et.text.toString().toIntOrNull() ?: 0
+                if (m in 1..720) startEnt(m) else Toast.makeText(this, "Nhập số phút từ 1 đến 720, hoặc chạm 15/30/45/60.", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Huỷ", null)
+            .create()
+        dlgRef[0] = dlg
+        dlg.show()
+    }
+
+    private fun startEnt(m: Int) {
+        EntTimer.start(this, m)
+        Toast.makeText(this, "Giải trí $m phút, Tau sẽ báo khi hết giờ", Toast.LENGTH_SHORT).show()
+        buildHome()
     }
 
     private fun homeWeb(ll: LinearLayout) {
@@ -1138,18 +1131,13 @@ class MainActivity : Activity() {
         val up = (0 until all.length()).map { all.getJSONObject(it) }.filter { it.optBoolean("on", true) && Notifs.next(it, now) > 0L }.sortedBy { Notifs.next(it, now) }
         val nc = card()
         val nh = LinearLayout(this); nh.gravity = Gravity.CENTER_VERTICAL
-        nh.addView(tv("🔔 Thông báo sắp tới", 16f, true), LinearLayout.LayoutParams(0, -2, 1f))
-        nh.addView(seg("Mở", false) { startActivity(Intent(this, NotifsActivity::class.java)) })
-        nc.addView(nh)
-        if (up.isEmpty()) nc.addView(tv("Chưa có thông báo nào. Chạm \"Mở\" để tự tạo thông báo hoặc ghi chú.", 13f, false, mut).also { it.setPadding(0, dp(6), 0, 0) })
         val f = java.text.SimpleDateFormat("EEE d/M HH:mm", java.util.Locale("vi"))
-        for (n in up.take(2)) {
-            val r = LinearLayout(this); r.orientation = LinearLayout.VERTICAL; r.setPadding(dp(12), dp(8), dp(12), dp(8))
-            r.background = GradientDrawable().apply { setColor(Color.parseColor("#FFF6EC")); cornerRadius = dp(14).toFloat() }
-            r.addView(tv(n.optString("t"), 14f, true))
-            r.addView(tv(f.format(java.util.Date(Notifs.next(n, now))) + if (n.optInt("rep") > 0) " · lặp lại" else "", 12f, false, mut))
-            nc.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
-        }
+        val ntxt = if (up.isEmpty()) "Thông báo & ghi chú" else up[0].optString("t") + " · " + f.format(java.util.Date(Notifs.next(up[0], now))) + if (up.size > 1) "  (+${up.size - 1})" else ""
+        nh.addView(tv("🔔", 16f, false), LinearLayout.LayoutParams(-2, -2).also { it.rightMargin = dp(8) })
+        nh.addView(tv(ntxt, 14f, up.isNotEmpty()).also { it.maxLines = 1; it.ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        nh.addView(tv("›", 18f, true, mut))
+        nc.addView(nh)
+        nc.setPadding(dp(16), dp(12), dp(16), dp(12))
         nc.setOnClickListener { startActivity(Intent(this, NotifsActivity::class.java)) }
         ll.addView(nc)
 
@@ -1159,7 +1147,7 @@ class MainActivity : Activity() {
         var gd = 0
         for (i in 0 until goals.length()) if (goals.getJSONObject(i).optBoolean("d")) gd++
         val gh = LinearLayout(this); gh.gravity = Gravity.CENTER_VERTICAL
-        gh.addView(tv("🎯 Mục tiêu hôm nay", 16f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        gh.addView(tv("🎯 Mục tiêu hôm nay", 15f, true), LinearLayout.LayoutParams(0, -2, 1f))
         if (goals.length() > 0) gh.addView(tv("$gd/${goals.length()}", 13f, true, deep))
         gc.addView(gh)
         for (i in 0 until goals.length()) {
@@ -1172,7 +1160,7 @@ class MainActivity : Activity() {
             }
             gc.addView(cb)
         }
-        val add = EditText(this); add.hint = "+ Thêm mục tiêu (giữ lâu một mục để xoá)"; add.textSize = 13f; add.setSingleLine()
+        val add = EditText(this); add.hint = "+ Thêm mục tiêu"; add.textSize = 13f; add.setSingleLine()
         add.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
         add.setOnEditorActionListener { _, _, _ ->
             val t = add.text.toString().trim()
@@ -1204,7 +1192,7 @@ class MainActivity : Activity() {
         val ug = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#E98242"), Color.parseColor("#D96D30")))
         ug.cornerRadius = dp(22).toFloat()
         u.background = ug
-        u.setPadding(dp(16), dp(12), dp(16), dp(12))
+        u.setPadding(dp(16), dp(10), dp(16), dp(10))
         val ur = LinearLayout(this)
         ur.gravity = Gravity.CENTER_VERTICAL
         val ul = tv("Dùng máy hôm nay ›", 12f, true, Color.parseColor("#FFE9D8"))
@@ -1226,32 +1214,24 @@ class MainActivity : Activity() {
             }.start()
         }
 
-        val go = btn("▶  Bắt đầu tập trung") { showTab(1) }
-        ll.addView(go, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(12) })
-        updateRow(ll)
-        entCard(ll)
+        val ar = LinearLayout(this)
+        val go = btn("▶  Tập trung") { showTab(1) }
+        val entLeft = EntTimer.endAt(this) - System.currentTimeMillis()
+        val eb = btn(if (entLeft > 0) "🎮 Còn ${(entLeft + 59999L) / 60000L}p" else "🎮 Giải trí") { entDialog() }
+        ar.addView(go, LinearLayout.LayoutParams(0, -2, 1f).also { it.rightMargin = dp(4) })
+        ar.addView(eb, LinearLayout.LayoutParams(0, -2, 1f).also { it.leftMargin = dp(4) })
+        ll.addView(ar, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(8) })
+        if (Updater.available(this)) updateBanner(ll)
         homeTop(ll)
         homeWeb(ll)
 
-        val sc = card()
-        val sg = GradientDrawable()
-        sg.setColor(Color.WHITE)
-        sg.setStroke(dp(2), orange)
-        sg.cornerRadius = dp(22).toFloat()
-        sc.background = sg
-        val sh = LinearLayout(this)
-        sh.gravity = Gravity.CENTER_VERTICAL
-        val shc = LinearLayout(this)
-        shc.orientation = LinearLayout.VERTICAL
-        shc.addView(tv("📣 Lịch học & thông báo", 16f, true))
-        shc.addView(tv("Việc chưa xong được giữ lại, đánh dấu đỏ", 12f, false, mut))
-        sh.addView(shc, LinearLayout.LayoutParams(0, -2, 1f))
-        sc.addView(sh)
+        val pendN = Nag.pending(this).size
+        val sc = foldCard(ll, "📚 Việc cần làm", if (pendN > 0) "$pendN việc chưa xong" else "Hôm nay chưa có việc")
         val note = RemoteConfig.notice(this)
         if (note.isNotEmpty()) {
             val n = tv("📢 $note", 13f)
             n.setPadding(0, dp(8), 0, 0)
-            sc.addView(n)
+            ll.addView(n)
         }
         val tasks = allTasks()
         val todayKey2 = T.key(T.dayStart(System.currentTimeMillis()))
@@ -1347,14 +1327,7 @@ class MainActivity : Activity() {
                 buildHome()
             }
         })
-        ll.addView(sc)
-
-        val ov = card()
-        ov.addView(tv("✨ Tổng quan", 16f, true))
-        ov.addView(tv("Các tiện ích chi tiết nằm trong tab Cuộc sống. Trang chủ ưu tiên thời gian sử dụng và lịch học.", 13f, false, mut))
-        ov.addView(btn("Màn hình & giới hạn ứng dụng") { showTab(0) })
-        ov.addView(btn("Nhắc việc & sức khoẻ") { showTab(2) })
-        ll.addView(ov)
+        if (!Updater.available(this)) updateRow(ll)
     }
 
     private fun lifeCard(ll: LinearLayout, icon: String, title: String, desc: String, bottom: String, f: () -> Unit) {
@@ -3215,11 +3188,8 @@ class MainActivity : Activity() {
         val ll = lFocus
         ll.removeAllViews()
         val pt = tv("Tập trung", 22f, true)
-        pt.setPadding(0, dp(8), 0, 0)
+        pt.setPadding(0, dp(6), 0, dp(8))
         ll.addView(pt)
-        val ps = tv("Không gian dành cho phiên học sâu", 13f, false, mut)
-        ps.setPadding(0, 0, 0, dp(10))
-        ll.addView(ps)
         updateBanner(ll)
 
         if (!monitorOn() || !Settings.canDrawOverlays(this) || !Usage.hasAccess(this)) {
@@ -3232,13 +3202,7 @@ class MainActivity : Activity() {
         val active = Store.focusEnd(this) > System.currentTimeMillis()
         val tc = card()
         tc.gravity = Gravity.CENTER_HORIZONTAL
-        tc.setPadding(dp(18), dp(24), dp(18), dp(22))
-        val em = tv("⏱️", 30f)
-        em.gravity = Gravity.CENTER
-        tc.addView(em)
-        val t1 = tv("Chế độ tập trung", 17f, true)
-        t1.gravity = Gravity.CENTER
-        tc.addView(t1)
+        tc.setPadding(dp(16), dp(12), dp(16), dp(14))
         val segW = LinearLayout(this)
         val sgb = GradientDrawable()
         sgb.setColor(Color.parseColor("#F7EADD"))
@@ -3269,10 +3233,10 @@ class MainActivity : Activity() {
             }
             segW.addView(b, LinearLayout.LayoutParams(-2, -2))
         }
-        tc.addView(segW, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(14); it.gravity = Gravity.CENTER_HORIZONTAL })
-        val tm = tv("25:00", 54f, true, ink)
+        tc.addView(segW, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(2); it.gravity = Gravity.CENTER_HORIZONTAL })
+        val tm = tv("25:00", 46f, true, ink)
         tm.gravity = Gravity.CENTER
-        tm.setPadding(0, dp(14), 0, dp(2))
+        tm.setPadding(0, dp(8), 0, dp(2))
         focusTimer = tm
         tc.addView(tm)
         val fl = tv("", 14f, false, mut)
@@ -3282,9 +3246,14 @@ class MainActivity : Activity() {
         if (fcMode == 0 && !active) {
             val row = LinearLayout(this)
             row.gravity = Gravity.CENTER
-            for (m in intArrayOf(15, 25, 45, 60)) {
+            val presets = intArrayOf(15, 25, 45, 60)
+            for (m in presets) {
                 row.addView(seg("${m}p", fcMin == m) { fcMin = m; buildFocus() }, LinearLayout.LayoutParams(0, -2, 1f).also { it.leftMargin = dp(3); it.rightMargin = dp(3) })
             }
+            val custom = fcMin !in presets
+            row.addView(seg(if (custom) "${fcMin}p ✎" else "Khác", custom) {
+                askNum("Tập trung bao nhiêu phút?", "Số phút (1 đến 720)", fcMin, 1, 720) { fcMin = it; buildFocus() }
+            }, LinearLayout.LayoutParams(0, -2, 1f).also { it.leftMargin = dp(3); it.rightMargin = dp(3) })
             tc.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
         }
         val sb = btn("Bắt đầu phiên") {
@@ -3294,45 +3263,13 @@ class MainActivity : Activity() {
             } else tryStopFocus()
         }
         stopBtn = sb
-        (sb.layoutParams as LinearLayout.LayoutParams).topMargin = dp(14)
+        (sb.layoutParams as LinearLayout.LayoutParams).topMargin = dp(10)
         tc.addView(sb)
         ll.addView(tc)
         updateFocusLabel()
 
-        // Thống kê: thời gian tập trung hôm nay và chuỗi ngày
-        run {
-            val now0 = System.currentTimeMillis()
-            val t0 = T.dayStart(now0)
-            val hist = Store.focusHist(this)
-            var todayMin = 0L
-            val days = HashSet<Long>()
-            for (i in 0 until hist.length()) {
-                val o = hist.getJSONObject(i)
-                val st = o.getLong("s")
-                days.add(T.dayStart(st))
-                if (st >= t0) todayMin += o.getLong("d")
-            }
-            val streak = focusStats().second
-            val r = LinearLayout(this)
-            for (k in 0..1) {
-                val c = card()
-                c.addView(tv(if (k == 0) "Thời gian tập trung hôm nay" else "Chuỗi ngày tập trung", 12f, false, mut))
-                val v = tv(if (k == 0) "$todayMin phút" else "$streak ngày", 22f, true)
-                v.setPadding(0, dp(6), 0, 0)
-                c.addView(v)
-                val lp = LinearLayout.LayoutParams(0, -2, 1f)
-                lp.leftMargin = if (k == 1) dp(6) else 0
-                lp.rightMargin = if (k == 0) dp(6) else 0
-                lp.bottomMargin = dp(12)
-                c.layoutParams = lp
-                r.addView(c)
-            }
-            ll.addView(r, LinearLayout.LayoutParams(-1, -2))
-        }
-
-        val sec = tv("Chặn app & giải trí (bấm + để mở)", 13f, true, mut)
-        sec.setPadding(dp(4), dp(6), 0, dp(8))
-        ll.addView(sec)
+        val (fmin, fstreak) = focusStats()
+        ll.addView(tv("🔥 $fstreak ngày liên tiếp  ·  ⏱ $fmin phút hôm nay", 12f, true, mut).also { it.gravity = Gravity.CENTER; it.setPadding(0, dp(8), 0, dp(8)) })
 
         val lc = foldCard(ll, "Chặn app khi tập trung", "Chọn app bị chặn, chạm tên app để đặt giới hạn phút")
         lc.addView(btn("Tick hết app giải trí để chặn") {
@@ -3375,13 +3312,10 @@ class MainActivity : Activity() {
 
 
 
-        val gc = foldCard(ll, "Mục tiêu mỗi ngày")
-        gc.addView(tv("Đặt tổng số phút tối đa dùng điện thoại mỗi ngày. Vượt thì Tau báo, đạt liên tiếp nhiều ngày thì có chuỗi ở tab Thời gian.", 12f, false, mut))
         val gm = Store.goalMin(this)
-        gc.addView(btn(if (gm > 0) "Mục tiêu: $gm phút" else "Đặt mục tiêu") {
+        ec.addView(btn(if (gm > 0) "Mục tiêu dùng máy: $gm phút mỗi ngày" else "Đặt mục tiêu dùng máy mỗi ngày") {
             askNum("Mục tiêu (phút mỗi ngày), 0 = tắt", "Số phút", gm, 0, 1440) { Store.p(this).edit().putInt("goal_min", it).apply(); buildFocus() }
         })
-
 
         val hf = foldCard(ll, "Lịch sử và thống kê")
         run {
@@ -3639,6 +3573,9 @@ class MainActivity : Activity() {
                 val b = seg("< $m%", m == cur) { sp.edit().putInt("ram_pct", m).apply(); buildSettings() }
                 val l = LinearLayout.LayoutParams(0, -2, 1f); l.rightMargin = dp(4); r2.addView(b, l)
             }
+            r2.addView(seg(if (cur !in intArrayOf(10, 15, 20, 25)) "< $cur% ✎" else "Khác…", cur !in intArrayOf(10, 15, 20, 25)) {
+                askNum("Tự dọn khi RAM trống dưới bao nhiêu %?", "Từ 5 đến 50", cur, 5, 50) { sp.edit().putInt("ram_pct", it).apply(); buildSettings() }
+            }, LinearLayout.LayoutParams(0, -2, 1f))
             c.addView(r2, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
             c.addView(tv("Tau kiểm tra mỗi 10 giây khi màn hình bật, dọn tối đa 10 phút một lần.", 12f, false, mut))
         }
@@ -3723,10 +3660,10 @@ class MainActivity : Activity() {
         val nc2 = foldCard(ll, "Nhắc việc chưa làm", "Nhắc lại đều đặn khi còn việc dở")
         nc2.addView(tv("Tau nhắc lại đều đặn khi còn việc chưa xong (từ 7:00 đến 23:00). Chọn khoảng cách giữa các lần nhắc.", 12f, false, mut))
         val nrow = LinearLayout(this)
-        val opts = intArrayOf(0, 15, 30, 60, 120)
         val cur2 = Store.p(this).getInt("nag_min", 0)
+        val opts = (intArrayOf(0, 15, 30, 60, 120).toList() + (if (cur2 !in listOf(0, 15, 30, 60, 120)) listOf(cur2) else emptyList())).toIntArray()
         for (m in opts) {
-            val b = seg(if (m == 0) "Tắt" else if (m < 60) "$m p" else "${m / 60} giờ", m == cur2) {
+            val b = seg(if (m == 0) "Tắt" else if (m < 60 || m % 60 != 0) "$m p" else "${m / 60} giờ", m == cur2) {
                 Store.p(this).edit().putInt("nag_min", m).apply()
                 Nag.schedule(this)
                 buildSettings()
@@ -3735,6 +3672,9 @@ class MainActivity : Activity() {
             lp2.rightMargin = dp(4)
             nrow.addView(b, lp2)
         }
+        nrow.addView(seg("Khác…", false) {
+            askNum("Nhắc lại sau bao nhiêu phút? (0 = tắt)", "Số phút", cur2, 0, 1440) { Store.p(this).edit().putInt("nag_min", it).apply(); Nag.schedule(this); buildSettings() }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         nc2.addView(nrow, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(10) })
         val dc = foldCard(ll, "Tệp tải xuống", "Xem, mở và dọn thư mục Tải xuống")
         dc.addView(tv("Xem, mở và dọn tệp trong thư mục Tải xuống.", 12f, false, mut))
