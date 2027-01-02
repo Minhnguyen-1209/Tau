@@ -11,4 +11,6 @@ contextBridge.exposeInMainWorld('tauDesk', {
   updCheck: inv('updCheck'), updInstall: inv('updInstall'),
   onUpd: (f) => ipcRenderer.on('upd', (_e, o) => f(o)),
   fullscreen: inv('fullscreen'),
+  linkInfo: inv('linkInfo'), linkCreate: inv('linkCreate'), linkUnlink: inv('linkUnlink'), linkRelay: inv('linkRelay'),
+  onLink: (f) => ipcRenderer.on('link', (_e, o) => f(o)),
 });

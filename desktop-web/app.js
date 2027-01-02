@@ -1,11 +1,12 @@
 // Tau cho Windows: giao diện web (dùng chung với Android) + đo thời gian dùng chương trình + chặn/giới hạn + khay hệ thống.
 // Mọi dữ liệu lưu trên máy này. Chỉ ghi TÊN chương trình đang ở trước và số giây.
-const { app, BrowserWindow, shell, Menu, Tray, ipcMain, nativeImage, powerMonitor } = require('electron');
+const { app, BrowserWindow, shell, Menu, Tray, ipcMain, nativeImage, powerMonitor, Notification } = require('electron');
 const path = require('path'), fs = require('fs');
 const { pathToFileURL } = require('url');
 const { spawn } = require('child_process');
 const { Usage } = require('./lib/usage');
 const updater = require('./lib/updater');
+const { Link } = require('./lib/link');
 
 app.setPath('userData', path.join(app.getPath('appData'), 'Tau-Windows'));
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -21,7 +22,8 @@ const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + Stri
 
 let win = null, tray = null, quitting = false, usage = null;
 let settings = Object.assign({ autostart: false, tray: true }, readJson('settings.json', {}));
-let rulesData = Object.assign({ rules: [], cd: { wait: 30, open: 300 }, opens: {} }, readJson('rules.json', {}));
+let rulesData = Object.assign({ rules: [], cd: { wait: 30, open: 300 }, opens: {}, focus: { end: 0, fv: 0 }, ent: { end: 0, ev: 0 }, focusApps: [] }, readJson('rules.json', {}));
+let link = null;
 const saveRules = () => writeJson('rules.json', rulesData);
 
 const PROTECTED = new Set(['explorer', 'tau', 'tau-windows-web', 'tau check', 'tau-check', 'dwm', 'csrss', 'winlogon', 'taskmgr', 'lockapp', 'searchhost', 'searchapp', 'shellexperiencehost', 'startmenuexperiencehost', 'applicationframehost', 'textinputhost', 'systemsettings', 'sihost', 'services', 'svchost', 'lsass', 'cmd', 'powershell', 'conhost', 'regedit', 'mmc']);
@@ -67,19 +69,21 @@ function makeTray() {
 /* ---- chặn & giới hạn ---- */
 const allowed = {}; let blockWin = null;
 function opensToday() { return rulesData.opens[dayKey()] || {}; }
-function showBlock(r, used) {
+function showBlock(r, used, focus) {
   if (blockWin) return;
-  const p = r.p, why = r.min === 0 ? 'always' : 'limit';
+  const p = r.p, why = focus ? 'focus' : r.min === 0 ? 'always' : 'limit';
   blockWin = new BrowserWindow({ fullscreen: true, frame: false, alwaysOnTop: true, skipTaskbar: true, backgroundColor: '#FAF5F0', webPreferences: { sandbox: true, contextIsolation: true, preload: path.join(__dirname, 'preload.js') } });
   blockWin.setAlwaysOnTop(true, 'screen-saver');
   blockWin.on('closed', () => { blockWin = null; });
-  blockWin.loadFile(path.join(__dirname, 'block.html'), { query: { p, why, min: String(r.min), wait: String(rulesData.cd.wait), open: String(rulesData.cd.open), n: String(opensToday()[p.toLowerCase()] || 0), used: String(Math.round(used)) } });
+  blockWin.loadFile(path.join(__dirname, 'block.html'), { query: { p, why, min: String(r.min), wait: String(rulesData.cd.wait), open: String(rulesData.cd.open), n: String(opensToday()[p.toLowerCase()] || 0), used: String(Math.round(used)), fend: String(rulesData.focus.end) } });
   log('chặn ' + p + ' (' + why + ')');
 }
 function closeBlock() { if (blockWin) { try { blockWin.destroy(); } catch (e) {} blockWin = null; } }
+const focusOn = () => rulesData.focus.end > Date.now();
 function onForeground(name) {
   if (!name || blockWin) return;
   const l = name.toLowerCase(), r = rulesData.rules.find((x) => x.p.toLowerCase() === l);
+  if (focusOn() && (r || rulesData.focusApps.some((x) => x.toLowerCase() === l))) { showBlock({ p: name, min: 0 }, 0, true); return; }
   if (!r) return;
   const used = usage.todaySec(name);
   if (!(r.min === 0 || used >= r.min * 60)) return;
@@ -87,8 +91,69 @@ function onForeground(name) {
   showBlock(r, used);
 }
 
+/* ---- Liên kết điện thoại ---- */
+const notify = (title, body) => { try { if (Notification.isSupported()) new Notification({ title, body, silent: false }).show(); } catch (e) {} log('thông báo: ' + title + ' - ' + body); };
+const cleanApps = (l) => { const o = [], seen = new Set(); for (const x of Array.isArray(l) ? l : []) { if (validName(x) && !seen.has(x.toLowerCase())) { seen.add(x.toLowerCase()); o.push(x); } } return o.slice(0, 200); };
+function linkState() {
+  const u = usage ? usage.summary().today : { total: 0, apps: {} };
+  const top = Object.entries(u.apps || {}).map(([p, s]) => ({ p, s: Math.round(s) })).sort((a, b) => b.s - a.s).slice(0, 12);
+  return { t: 'state', v: updater.buildNumber() || 0, ts: Date.now(), total: u.total || 0, top, focus: rulesData.focus, ent: rulesData.ent,
+    rules: rulesData.rules, focusApps: rulesData.focusApps, cd: rulesData.cd, known: usage ? usage.known().filter(validName).slice(0, 60) : [],
+    ips: link ? link.ips() : [], port: link ? link.port : 0, win: process.platform === 'win32' && !!(usage && usage.running) };
+}
+let pushT = null;
+function pushSoon() { clearTimeout(pushT); pushT = setTimeout(() => { if (link && link.paired()) link.pushState(linkState()); }, 800); try { win && win.webContents.send('link', link ? link.info() : null); } catch (e) {} }
+function setFocus(end, fv, who) {
+  const now = Date.now(); end = +end || 0;
+  if (end && (end < now || end > now + 12 * 3600e3)) end = 0;
+  if (fv < rulesData.focus.fv) return false;
+  rulesData.focus = { end, fv }; saveRules();
+  if (end) notify('Tau: tập trung', who + ' bắt đầu tập trung ' + Math.max(1, Math.round((end - now) / 60000)) + ' phút. Các chương trình trong danh sách chặn sẽ bị khoá.');
+  else { notify('Tau: tập trung', who + ' đã dừng phiên tập trung.'); if (blockWin) closeBlock(); }
+  return true;
+}
+function setEnt(end, ev, who) {
+  const now = Date.now(); end = +end || 0;
+  if (end && (end < now || end > now + 12 * 3600e3)) end = 0;
+  if (ev < rulesData.ent.ev) return false;
+  rulesData.ent = { end, ev }; saveRules();
+  if (end) notify('Tau: giải trí', who + ' hẹn giờ giải trí ' + Math.max(1, Math.round((end - now) / 60000)) + ' phút.');
+  return true;
+}
+async function onLinkCmd(m) {
+  switch (m.t) {
+    case 'get': return linkState();
+    case 'focus': setFocus(m.end, +m.fv || Date.now(), 'Điện thoại'); pushSoon(); return linkState();
+    case 'ent': setEnt(m.end, +m.ev || Date.now(), 'Điện thoại'); pushSoon(); return linkState();
+    case 'rules': {
+      if (Array.isArray(m.rules)) {
+        const out = [], seen = new Set();
+        for (const x of m.rules) { if (!x || !validName(x.p) || seen.has(x.p.toLowerCase())) continue; seen.add(x.p.toLowerCase()); out.push({ p: x.p, min: Math.max(0, Math.min(1440, parseInt(x.min) || 0)) }); }
+        rulesData.rules = out.slice(0, 200);
+      }
+      if (Array.isArray(m.focusApps)) rulesData.focusApps = cleanApps(m.focusApps);
+      saveRules(); notify('Tau: luật chặn', 'Điện thoại vừa cập nhật danh sách chặn (' + rulesData.rules.length + ' giới hạn, ' + rulesData.focusApps.length + ' chương trình chặn khi tập trung).');
+      pushSoon(); return linkState();
+    }
+    default: return { t: 'err', msg: 'không hiểu lệnh' };
+  }
+}
+function linkTick() {
+  const now = Date.now(); let ch = false;
+  if (rulesData.focus.end && rulesData.focus.end <= now) { rulesData.focus = { end: 0, fv: now }; saveRules(); notify('Tau: tập trung', 'Hết giờ tập trung.'); if (blockWin) closeBlock(); ch = true; }
+  if (rulesData.ent.end && rulesData.ent.end <= now) { rulesData.ent = { end: 0, ev: now }; saveRules(); notify('Tau: giải trí', 'Hết giờ giải trí. Tập trung hoặc nghỉ một chút nhé.'); ch = true; }
+  if (ch) pushSoon();
+}
+
 /* ---- IPC ---- */
+function linkHandlers() {
+  ipcMain.handle('linkInfo', () => Object.assign(link.info(), { focus: rulesData.focus, ent: rulesData.ent }));
+  ipcMain.handle('linkCreate', () => { const c = link.create(); pushSoon(); return c; });
+  ipcMain.handle('linkUnlink', () => { link.unlink(); return true; });
+  ipcMain.handle('linkRelay', (_e, u) => { try { link.setRelay(String(u || '').trim() || 'https://ntfy.sh'); return { ok: true }; } catch (e) { return { ok: false, msg: String(e.message) }; } });
+}
 function handlers() {
+  linkHandlers();
   ipcMain.handle('usage', () => { const s = usage.summary(); return Object.assign({ supported: process.platform === 'win32' && usage.running }, s); });
   ipcMain.handle('usageReset', () => { usage.data = { days: {} }; usage.save(); return true; });
   ipcMain.handle('settings', () => settings);
@@ -134,9 +199,12 @@ app.whenReady().then(() => {
   usage = new Usage(ud('usage.json'), () => powerMonitor.getSystemIdleTime());
   usage.onErr = (e) => log('đo thời gian lỗi ' + e);
   usage.onFg = onForeground;
+  link = new Link({ dir: app.getPath('userData'), log, onCmd: onLinkCmd });
+  link.on('change', () => { try { win && win.webContents.send('link', link.info()); } catch (e) {} });
   handlers(); create(); if (settings.tray) makeTray(); applyLogin();
+  link.start(); setInterval(linkTick, 1000); setInterval(() => { if (link.paired()) link.pushState(linkState()); }, 5 * 60 * 1000); setTimeout(pushSoon, 4000);
   if (process.platform === 'win32') usage.start();
   setTimeout(checkUpd, 8000); setInterval(checkUpd, 4 * 3600 * 1000);
 });
-app.on('before-quit', () => { quitting = true; try { usage && usage.stop(); } catch (e) {} });
+app.on('before-quit', () => { quitting = true; try { link && link.stop(); } catch (e) {} try { usage && usage.stop(); } catch (e) {} });
 app.on('window-all-closed', () => { if (!settings.tray || quitting) app.quit(); });

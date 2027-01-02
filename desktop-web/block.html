@@ -8,11 +8,13 @@ button{border:0;border-radius:12px;padding:14px 22px;margin:8px;font:inherit;fon
 <script>
 var q=new URLSearchParams(location.search),p=q.get('p'),why=q.get('why'),min=q.get('min'),w=+q.get('wait'),op=+q.get('open'),n=+q.get('n'),used=+q.get('used'),T=window.tauDesk,left=w;
 function nm(s){return s.charAt(0).toUpperCase()+s.slice(1)}
-document.getElementById('h').textContent=why=='always'?nm(p)+' đang bị chặn':'Hết giờ cho '+nm(p);
+var fend=+q.get('fend')||0;
+if(why=='focus'){document.getElementById('h').textContent=nm(p)+' đang bị chặn lúc tập trung';document.getElementById('d').textContent='Đang trong phiên tập trung, còn khoảng '+Math.max(1,Math.round((fend-Date.now())/60000))+' phút. Hãy quay lại việc đang làm.';document.getElementById('c').textContent='';document.getElementById('o').textContent='';document.getElementById('l').onclick=function(){T.blockLeave(p)};var _f=1}
+else{document.getElementById('h').textContent=why=='always'?nm(p)+' đang bị chặn':'Hết giờ cho '+nm(p);
 document.getElementById('d').textContent=(why=='always'?'Bạn đã đặt chặn chương trình này.':'Hôm nay bạn đã dùng '+Math.round(used/60)+' phút (giới hạn '+min+' phút).')+' Chờ hết đếm ngược để mở lại.';
 document.getElementById('o').textContent='Hôm nay đã mở thêm '+n+' lần. Sau đếm ngược bạn được dùng '+op+' giây rồi app lại bị khoá.';
 function fm(n){n=Math.max(n,0);if(n<60)return String(n);var h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}
 var c=document.getElementById('c');c.textContent=fm(left);
 var t=setInterval(function(){left--;c.textContent=fm(left);if(left<=0){clearInterval(t);T.blockDone(p)}},1000);
-document.getElementById('l').onclick=function(){clearInterval(t);T.blockLeave(p)};
+document.getElementById('l').onclick=function(){clearInterval(t);T.blockLeave(p)}}
 </script></body></html>
