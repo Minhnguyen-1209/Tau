@@ -48,7 +48,11 @@ class AccessService : AccessibilityService() {
         val pr = Store.p(this)
         val now = System.currentTimeMillis()
         if (pr.getBoolean("yt_shorts_lock", false)) {
-            if (now - lastLockCheck < 400L) return
+            if (now - lastLockCheck < 400L) {
+                // Sự kiện bị bỏ qua vì dồn dập: kiểm tra lại một lần sau đó để không lỡ lúc Shorts vừa hiện
+                uiH.removeCallbacks(trail); uiH.postDelayed(trail, 450L)
+                return
+            }
             lastLockCheck = now
             if (shortsVisible()) showLock() else hideLock()
             return
@@ -63,6 +67,8 @@ class AccessService : AccessibilityService() {
             android.widget.Toast.makeText(this, "Tau đã chặn YouTube Shorts", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
+
+    private val trail = Runnable { try { checkShorts() } catch (_: Throwable) {} }
 
     private val recheck = object : Runnable {
         override fun run() {

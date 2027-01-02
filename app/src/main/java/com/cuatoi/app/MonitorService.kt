@@ -861,6 +861,10 @@ class MonitorService : Service() {
     /** Cảnh báo khi dùng liên tục một app giải trí quá số phút đã đặt, lặp lại sau mỗi chừng đó phút. */
     private fun warnLong(pkg: String, now: Long) {
         val wm = Store.warnMin(this)
+        if (now < Store.p(this).getLong("ent_end", 0L)) {
+            entPkg = ""
+            return
+        }
         if (wm <= 0 || !Ent.set(this).contains(pkg)) {
             entPkg = ""
             return

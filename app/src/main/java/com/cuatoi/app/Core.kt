@@ -772,7 +772,7 @@ class BootReceiver : BroadcastReceiver() {
         Nag.schedule(c)
         Health.scheduleAll(c)
         Reminders.restore(c)
-        Notifs.restore(c)
+        Notifs.restore(c); EntTimer.restore(c)
         if (i.action == Intent.ACTION_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED) MonitorService.start(c)
     }
 }
@@ -1058,5 +1058,64 @@ class NotifReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val id = i.getStringExtra("id") ?: return
         try { Notifs.fire(c, id) } catch (e: Exception) { Store.dbg(c, "thông báo lỗi: ${e.message}") }
+    }
+}
+
+
+/* ---------- Hẹn giờ giải trí ---------- */
+object EntTimer {
+    private fun pi(c: Context): PendingIntent =
+        PendingIntent.getBroadcast(c, 31001, Intent(c, EntReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    fun endAt(c: Context): Long = Store.p(c).getLong("ent_end", 0L)
+    fun running(c: Context): Boolean = endAt(c) > System.currentTimeMillis()
+
+    /** Bắt đầu (hoặc cộng thêm nếu đang chạy) [min] phút giải trí. */
+    fun start(c: Context, min: Int, add: Boolean = false) {
+        val now = System.currentTimeMillis()
+        val base = if (add && endAt(c) > now) endAt(c) else now
+        val end = base + min * 60000L
+        val sp = Store.p(c)
+        sp.edit().putLong("ent_end", end).putLong("ent_start", if (add && endAt(c) > now) sp.getLong("ent_start", now) else now).apply()
+        val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        try {
+            val show = PendingIntent.getActivity(c, 31002, Intent(c, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(end, show), pi(c))
+        } catch (e: Exception) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, end, pi(c))
+        }
+    }
+
+    fun cancel(c: Context) {
+        Store.p(c).edit().putLong("ent_end", 0L).apply()
+        (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pi(c))
+    }
+
+    /** Gọi lại sau khi khởi động máy hoặc mở app để đặt lại báo hết giờ. */
+    fun restore(c: Context) {
+        val e = endAt(c)
+        if (e <= 0L) return
+        if (e > System.currentTimeMillis()) {
+            val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            try { am.setAlarmClock(AlarmManager.AlarmClockInfo(e, null), pi(c)) } catch (_: Exception) {}
+        } else if (System.currentTimeMillis() - e < 60 * 60000L) {
+            finish(c)
+        } else cancel(c)
+    }
+
+    fun finish(c: Context) {
+        val sp = Store.p(c)
+        val st = sp.getLong("ent_start", 0L)
+        val mins = if (st > 0) ((System.currentTimeMillis() - st) / 60000L).toInt().coerceAtLeast(1) else 0
+        sp.edit().putLong("ent_end", 0L).putLong("ent_start", 0L).apply()
+        Notif.show(c, 96, "⏰ Hết giờ giải trí", "Bạn đã giải trí khoảng $mins phút. Tập trung hay nghỉ một chút nhé.")
+        val ok = try { android.provider.Settings.canDrawOverlays(c) } catch (_: Throwable) { false }
+        if (ok) FocusAskActivity.launch(c, "entend", "", mins)
+    }
+}
+
+class EntReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        try { if (EntTimer.endAt(c) > 0L) EntTimer.finish(c) } catch (e: Exception) { Store.dbg(c, "hẹn giờ giải trí lỗi: ${e.message}") }
     }
 }

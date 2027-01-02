@@ -73,7 +73,10 @@ class FocusAskActivity : Activity() {
         }
         fun add(v: android.view.View, top: Int = 10) { val l = LinearLayout.LayoutParams(-1, -2); l.topMargin = px(top); card.addView(v, l) }
 
-        if (mode == "long") {
+        if (mode == "entend") {
+            card.addView(tv("⏰ Hết giờ giải trí", 19f, true, ink))
+            add(tv("Bạn đã giải trí khoảng $mins phút. Bây giờ thì sao?", 14f, false, mut), 4)
+        } else if (mode == "long") {
             card.addView(tv("⏳ Dùng $label khoảng $mins phút liên tục", 18f, true, ink))
             add(tv("Bạn muốn làm gì tiếp?", 14f, false, mut), 4)
         } else {
@@ -115,7 +118,20 @@ class FocusAskActivity : Activity() {
         add(startBtn, 12)
         paint()
 
-        if (mode == "long") {
+        if (mode == "entend") {
+            val r2 = LinearLayout(this)
+            for (m in intArrayOf(5, 10, 15)) {
+                val bt = mkBtn("+$m phút", false) {
+                    EntTimer.start(this, m, true)
+                    Toast.makeText(this, "Thêm $m phút giải trí", Toast.LENGTH_SHORT).show()
+                    finish()
+                }
+                val l = LinearLayout.LayoutParams(0, -2, 1f); l.rightMargin = px(4); l.leftMargin = px(4)
+                r2.addView(bt, l)
+            }
+            add(r2, 8)
+            add(mkBtn("☕ Xong, nghỉ thôi", false) { finish() }, 8)
+        } else if (mode == "long") {
             val wm = Store.warnMin(this)
             add(mkBtn("☕ Nghỉ tiếp (nhắc lại sau $wm phút)", false) { finish() }, 8)
             add(tv("Đang xem hoặc nghe có chủ đích? Đừng nhắc trong:", 13f, false, mut), 12)

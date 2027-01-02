@@ -55,7 +55,10 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 
-class AppInfo(val pkg: String, val label: String, val icon: Drawable)
+class AppInfo(val pkg: String, val label: String, loader: () -> Drawable) {
+    /** Biểu tượng chỉ được nạp khi thật sự vẽ ra, để mở app không phải nạp hàng trăm biểu tượng. */
+    val icon: Drawable by lazy(loader)
+}
 
 /* Nền cam với chữ τ (hằng số thời gian) */
 class TauBg(c: Context) : View(c) {
@@ -1091,6 +1094,29 @@ class MainActivity : Activity() {
         Store.p(this).edit().putString("goals_today", JSONObject().put("day", T.key(T.dayStart(System.currentTimeMillis()))).put("items", a).toString()).apply()
     }
 
+    /** Thẻ "Giải trí có hẹn giờ" ở trang chủ. */
+    private fun entCard(ll: LinearLayout) {
+        val now = System.currentTimeMillis()
+        val end = EntTimer.endAt(this)
+        val c = card()
+        c.addView(tv("🎮 Giải trí có hẹn giờ", 16f, true))
+        val row = LinearLayout(this)
+        row.setPadding(0, dp(8), 0, 0)
+        fun add(b: Button) { val l = LinearLayout.LayoutParams(0, -2, 1f); l.leftMargin = dp(3); l.rightMargin = dp(3); row.addView(b, l) }
+        if (end > now) {
+            val left = (end - now + 59999L) / 60000L
+            val at = java.text.SimpleDateFormat("HH:mm").format(java.util.Date(end))
+            c.addView(tv("Còn khoảng $left phút, hết lúc $at. Trong lúc này Tau không nhắc dùng quá lâu.", 13f, false, mut).also { it.setPadding(0, dp(4), 0, 0) })
+            add(seg("+10 phút", false) { EntTimer.start(this, 10, true); buildHome() })
+            add(seg("Dừng", false) { EntTimer.cancel(this); buildHome() })
+        } else {
+            c.addView(tv("Chọn thời gian rồi cứ thoải mái chơi. Hết giờ Tau sẽ hỏi tập trung hay thêm giờ.", 13f, false, mut).also { it.setPadding(0, dp(4), 0, 0) })
+            for (m in intArrayOf(15, 30, 45, 60)) add(seg("$m", false) { EntTimer.start(this, m); Toast.makeText(this, "Giải trí $m phút, Tau sẽ báo khi hết giờ", Toast.LENGTH_SHORT).show(); buildHome() })
+        }
+        c.addView(row)
+        ll.addView(c)
+    }
+
     private fun homeWeb(ll: LinearLayout) {
         val now = System.currentTimeMillis()
         // Thông báo sắp tới
@@ -1189,6 +1215,7 @@ class MainActivity : Activity() {
         val go = btn("▶  Bắt đầu tập trung") { showTab(1) }
         ll.addView(go, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(12) })
         updateRow(ll)
+        entCard(ll)
         homeTop(ll)
         homeWeb(ll)
 
@@ -2102,7 +2129,8 @@ class MainActivity : Activity() {
             Notifs.restore(this)
             if (!Store.p(this).getBoolean("notes_removed", false)) { Reminders.sync(this, "[]"); Store.p(this).edit().putBoolean("notes_removed", true).apply() }
         } catch (_: Throwable) {}
-        loadApps()
+        if (apps.isEmpty() || System.currentTimeMillis() - appsAt > 60000L) loadApps()
+        try { EntTimer.restore(this) } catch (_: Throwable) {}
         refresh()
         if (tab == 9) buildSettings()
         h.post(tick)
@@ -2408,7 +2436,10 @@ class MainActivity : Activity() {
         }
     }
 
+    private var appsAt = 0L
+
     private fun loadApps() {
+        appsAt = System.currentTimeMillis()
         val pm = packageManager
         val home = pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName
         val seen = HashSet<String>()
@@ -2416,7 +2447,7 @@ class MainActivity : Activity() {
         for (ri in pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
             val p = ri.activityInfo.packageName
             if (p == packageName || p == home || !seen.add(p)) continue
-            list.add(AppInfo(p, ri.loadLabel(pm).toString(), ri.loadIcon(pm)))
+            list.add(AppInfo(p, ri.loadLabel(pm).toString()) { ri.loadIcon(pm) })
         }
         apps = list.sortedBy { it.label.lowercase() }
         appMap = apps.associateBy { it.pkg }

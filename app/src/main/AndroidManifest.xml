@@ -59,6 +59,7 @@
         </activity>
 
         <receiver android:name=".NotifReceiver" android:exported="false" />
+        <receiver android:name=".EntReceiver" android:exported="false" />
 
         <activity
             android:name=".NotifsActivity"
