@@ -3634,7 +3634,6 @@ class MainActivity : Activity() {
             Store.p(this).edit().putString("wx_city", v).remove("wx_cache").apply()
             Toast.makeText(this, "Đã lưu: $v", Toast.LENGTH_SHORT).show()
         })
-        ll.addView(wc)
         val nc2 = foldCard(ll, "Nhắc việc chưa làm", "Nhắc lại đều đặn khi còn việc dở")
         nc2.addView(tv("Tau nhắc lại đều đặn khi còn việc chưa xong (từ 7:00 đến 23:00). Chọn khoảng cách giữa các lần nhắc.", 12f, false, mut))
         val nrow = LinearLayout(this)
