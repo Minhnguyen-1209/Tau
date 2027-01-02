@@ -626,6 +626,7 @@ class MonitorService : Service() {
                 Store.dbg(this, "RAM: Tau ${pm.totalPss / 1024}MB (heap java ${(Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1048576}MB) · máy còn ${mi.availMem / 1048576}MB / ${mi.totalMem / 1048576}MB, ngưỡng ${mi.threshold / 1048576}MB, ${if (mi.lowMemory) "ĐANG THIẾU RAM" else "ổn"}")
             } catch (t: Throwable) {
             }
+            try { Ram.auto(this, now, screenOn()) } catch (_: Throwable) {}
         }
         if (now - lastBeat >= 2000L) {
             lastBeat = now

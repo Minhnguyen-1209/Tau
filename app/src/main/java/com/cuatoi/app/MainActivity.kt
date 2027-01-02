@@ -613,8 +613,12 @@ class MainActivity : Activity() {
         showTab(tab)
     }
 
+    private var tCreate = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        tCreate = android.os.SystemClock.elapsedRealtime()
+        val sinceProc = if (Build.VERSION.SDK_INT >= 24) tCreate - Process.getStartElapsedRealtime() else -1L
         Store.logSvc(this, "mở Tau (pid ${Process.myPid()})")
         window.statusBarColor = cream
         window.navigationBarColor = Color.WHITE
@@ -744,8 +748,18 @@ class MainActivity : Activity() {
         initStickerLayer(rootF)
         setContentView(rootF)
         rootView = rootF
+        val tBuilt0 = android.os.SystemClock.elapsedRealtime()
         showTab(10)
         checkLicense()
+        val tBuilt = android.os.SystemClock.elapsedRealtime()
+        rootF.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                rootF.viewTreeObserver.removeOnPreDrawListener(this)
+                val t = android.os.SystemClock.elapsedRealtime()
+                Store.dbg(this@MainActivity, "Khởi động: tiến trình→onCreate ${sinceProc}ms, dựng khung ${tBuilt0 - tCreate}ms, showTab ${tBuilt - tBuilt0}ms, đến khung hình đầu ${t - tCreate}ms (tổng từ lúc tiến trình bắt đầu ${if (sinceProc >= 0) sinceProc + (t - tCreate) else -1}ms)")
+                return true
+            }
+        })
     }
 
     /* ---------- Tau 2.0: Trang chủ, Cuộc sống, Nhãn dán, Hồ sơ ---------- */
@@ -2124,13 +2138,16 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         checkLicense()
-        Nag.schedule(this)
-        try {
-            Notifs.restore(this)
-            if (!Store.p(this).getBoolean("notes_removed", false)) { Reminders.sync(this, "[]"); Store.p(this).edit().putBoolean("notes_removed", true).apply() }
-        } catch (_: Throwable) {}
+        // Việc đặt lại báo thức không cần cho khung hình đầu tiên, làm ở luồng phụ
+        Thread {
+            try {
+                Nag.schedule(applicationContext)
+                Notifs.restore(applicationContext)
+                EntTimer.restore(applicationContext)
+                if (!Store.p(applicationContext).getBoolean("notes_removed", false)) { Reminders.sync(applicationContext, "[]"); Store.p(applicationContext).edit().putBoolean("notes_removed", true).apply() }
+            } catch (_: Throwable) {}
+        }.start()
         if (apps.isEmpty() || System.currentTimeMillis() - appsAt > 60000L) loadApps()
-        try { EntTimer.restore(this) } catch (_: Throwable) {}
         refresh()
         if (tab == 9) buildSettings()
         h.post(tick)
@@ -2437,20 +2454,35 @@ class MainActivity : Activity() {
     }
 
     private var appsAt = 0L
+    private var loadingApps = false
 
+    /** Quét danh sách app ở luồng phụ để màn hình đầu hiện ra ngay, xong thì vẽ lại trang đang mở. */
     private fun loadApps() {
+        if (loadingApps) return
+        loadingApps = true
         appsAt = System.currentTimeMillis()
-        val pm = packageManager
-        val home = pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName
-        val seen = HashSet<String>()
-        val list = ArrayList<AppInfo>()
-        for (ri in pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
-            val p = ri.activityInfo.packageName
-            if (p == packageName || p == home || !seen.add(p)) continue
-            list.add(AppInfo(p, ri.loadLabel(pm).toString()) { ri.loadIcon(pm) })
-        }
-        apps = list.sortedBy { it.label.lowercase() }
-        appMap = apps.associateBy { it.pkg }
+        Thread {
+            val pm = packageManager
+            val list = ArrayList<AppInfo>()
+            try {
+                val home = pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName
+                val seen = HashSet<String>()
+                for (ri in pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+                    val p = ri.activityInfo.packageName
+                    if (p == packageName || p == home || !seen.add(p)) continue
+                    list.add(AppInfo(p, ri.loadLabel(pm).toString()) { ri.loadIcon(pm) })
+                }
+            } catch (_: Throwable) {}
+            val sorted = list.sortedBy { it.label.lowercase() }
+            runOnUiThread {
+                loadingApps = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                apps = sorted
+                appMap = sorted.associateBy { it.pkg }
+                Store.dbg(this, "Khởi động: quét ${sorted.size} app xong sau ${System.currentTimeMillis() - appsAt}ms")
+                try { refresh() } catch (_: Throwable) {}
+            }
+        }.start()
     }
 
     private fun needNotifPerm(): Boolean =
@@ -3560,6 +3592,59 @@ class MainActivity : Activity() {
     }
 
     /** Quyền Tau cần: hiện trạng thái từng quyền và nút mở đúng màn hình cấp quyền. */
+    /** Thẻ "Bộ nhớ RAM": xem RAM trống, dọn app chạy nền, tự dọn khi thiếu. */
+    private fun ramCard(ll: LinearLayout) {
+        val i = Ram.info(this)
+        val gb = { b: Long -> String.format(java.util.Locale.US, "%.1f", b / 1073741824.0) }
+        val c = foldCard(ll, "Bộ nhớ RAM", "Trống ${gb(i.avail)} / ${gb(i.total)} GB (${i.pct}%)" + if (i.low) " · đang thiếu" else "")
+        val bar = LinearLayout(this)
+        val used = (100 - i.pct).coerceIn(0, 100)
+        val bg = GradientDrawable(); bg.setColor(Color.parseColor("#F4EAE2")); bg.cornerRadius = dp(6).toFloat()
+        bar.background = bg
+        val fill = View(this)
+        val fg = GradientDrawable(); fg.cornerRadius = dp(6).toFloat()
+        fg.setColor(if (i.pct < 12 || i.low) Color.parseColor("#E5484D") else if (i.pct < 25) Color.parseColor("#F59E0B") else Color.parseColor("#22A06B"))
+        fill.background = fg
+        bar.addView(fill, LinearLayout.LayoutParams(0, dp(10), used.toFloat().coerceAtLeast(1f)))
+        bar.addView(View(this), LinearLayout.LayoutParams(0, dp(10), (100 - used).toFloat().coerceAtLeast(1f)))
+        c.addView(bar, LinearLayout.LayoutParams(-1, dp(10)).also { it.topMargin = dp(6) })
+        c.addView(tv("Đang dùng ${gb(i.total - i.avail)} GB. Riêng Tau đang dùng khoảng ${i.tauMb} MB.", 13f, false, mut).also { it.setPadding(0, dp(6), 0, dp(4)) })
+        val sp = Store.p(this)
+        val lastAt = sp.getLong("ram_last_at", 0L)
+        if (lastAt > 0L) c.addView(tv("Lần dọn gần nhất lúc ${java.text.SimpleDateFormat("HH:mm").format(java.util.Date(lastAt))}: ${sp.getInt("ram_last_n", 0)} app, trống thêm khoảng ${sp.getInt("ram_last_freed", 0)} MB.", 12f, false, mut))
+        val row = LinearLayout(this)
+        fun add(b: Button) { val l = LinearLayout.LayoutParams(0, -2, 1f); l.leftMargin = dp(3); l.rightMargin = dp(3); row.addView(b, l) }
+        add(seg("🧹 Dọn RAM ngay", true) {
+            Toast.makeText(this, "Đang dọn…", Toast.LENGTH_SHORT).show()
+            Thread {
+                val r = try { Ram.clean(this) } catch (_: Throwable) { Pair(0, 0) }
+                runOnUiThread {
+                    Toast.makeText(this, "Đã dọn ${r.first} app, trống thêm khoảng ${r.second} MB", Toast.LENGTH_LONG).show()
+                    if (tab == 9) buildSettings()
+                }
+            }.start()
+        })
+        add(seg("Làm mới", false) { buildSettings() })
+        c.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+        val sw = Switch(this)
+        sw.text = "Tự dọn khi RAM trống ít"
+        sw.textSize = 15f
+        sw.isChecked = sp.getBoolean("ram_auto", false)
+        sw.setOnCheckedChangeListener { _, v -> sp.edit().putBoolean("ram_auto", v).apply(); buildSettings() }
+        c.addView(sw, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+        if (sw.isChecked) {
+            val cur = sp.getInt("ram_pct", 15)
+            val r2 = LinearLayout(this)
+            for (m in intArrayOf(10, 15, 20, 25)) {
+                val b = seg("< $m%", m == cur) { sp.edit().putInt("ram_pct", m).apply(); buildSettings() }
+                val l = LinearLayout.LayoutParams(0, -2, 1f); l.rightMargin = dp(4); r2.addView(b, l)
+            }
+            c.addView(r2, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
+            c.addView(tv("Tau kiểm tra mỗi 10 giây khi màn hình bật, dọn tối đa 10 phút một lần.", 12f, false, mut))
+        }
+        c.addView(tv("Tau chỉ dọn các app tải thêm đang chạy nền. Không đụng tới app nghe nhạc, xem video, bản đồ, bàn phím, màn hình chính và app hệ thống. App bị dọn sẽ mở lại từ đầu, và hệ thống có thể tự khởi động lại một số app sau đó, nên RAM trống đôi khi tăng ít hơn mong đợi. Android không cho xem RAM từng app khác.", 12f, false, mut).also { it.setPadding(0, dp(8), 0, 0) })
+    }
+
     private fun permCard(ll: LinearLayout) {
         val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
         val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
@@ -3595,6 +3680,7 @@ class MainActivity : Activity() {
         ll.addView(ttl)
         updateRow(ll)
         permCard(ll)
+        ramCard(ll)
         focusSettings(ll) { buildSettings() }
         val alm = foldCard(ll, "Nhắc việc kiểu báo thức", "Mở toàn màn hình như báo thức thật")
         alm.addView(tv("Khi đến giờ nhắc, Tau mở toàn màn hình, bật chuông và rung như báo thức thật để bạn không bỏ lỡ.", 12f, false, mut))
